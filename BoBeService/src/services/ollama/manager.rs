@@ -164,7 +164,7 @@ impl OllamaManager {
         let request = self
             .http_client
             .post(&url)
-            .json(&serde_json::json!({"name": name}))
+            .json(&serde_json::json!({"model": name}))
             .timeout(PULL_TIMEOUT)
             .send();
         tokio::pin!(request);
@@ -273,7 +273,7 @@ impl OllamaManager {
     pub(crate) fn root_from_provider_url(provider_url: &str) -> String {
         provider_url
             .trim_end_matches('/')
-            .trim_end_matches("/v1")
+            .trim_suffix("/v1")
             .to_string()
     }
 }

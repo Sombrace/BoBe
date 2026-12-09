@@ -246,7 +246,7 @@ async function ollamaCatalog(baseUrl: string, headers: Headers, signal: AbortSig
       throw new Error("Ollama returned invalid model capabilities");
     }
     const info = isRecord(details.model_info) ? details.model_info : {};
-    const context = minimumPositive(...Object.entries(info)
+    const context = minimumPositive(details.serving_context_length, ...Object.entries(info)
       .filter(([key]) => key.endsWith(".context_length")).map(([, value]) => value));
     return {
       id: entry.name, name: entry.name, api: "chat",
