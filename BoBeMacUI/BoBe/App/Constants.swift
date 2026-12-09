@@ -179,7 +179,7 @@ nonisolated enum InstallStatusWire: String, Codable, Sendable, Equatable {
 
 nonisolated enum VoiceWire {
     static let ttsOutputSampleRate = 24_000
-    static let pocketTtsModelDir = "pocket-tts-en-b6369a24-q8"
+    static let pocketTtsModelDir = "phonon-31m-en-q8"
     static let defaultPersona = "alba"
     static let modelKindTts = "tts"
     static let subprotocolV2 = "bobe.voice.v2"

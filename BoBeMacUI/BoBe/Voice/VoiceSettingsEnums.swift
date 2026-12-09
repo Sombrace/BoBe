@@ -4,7 +4,15 @@ enum PocketVoices {
     static let allSlots = ["alba", "azelma", "eponine", "fantine", "javert", "marius"]
 
     static func displayName(for slot: String) -> String {
-        slot.capitalized
+        switch slot {
+        case "alba": "Harper"
+        case "azelma": "Imogen"
+        case "eponine": "Hadley"
+        case "fantine": "Maeve"
+        case "javert": "Edwin"
+        case "marius": "Hugh"
+        default: slot.capitalized
+        }
     }
 
     static func speaks(_ language: String) -> Bool {

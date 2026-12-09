@@ -38,7 +38,7 @@ impl PocketTts {
         let synth = builder.build().map_err(load_error)?;
         if synth.sample_rate() != crate::constants::voice_wire::TTS_OUTPUT_SAMPLE_RATE {
             return Err(AppError::Config(
-                "Pocket TTS must produce 24 kHz audio".into(),
+                "The Phonon voice must produce 24 kHz audio".into(),
             ));
         }
         Ok(Self { synth })
@@ -46,7 +46,9 @@ impl PocketTts {
 }
 
 fn load_error(error: impl std::fmt::Display) -> AppError {
-    AppError::Config(format!("Cannot load Pocket TTS English pack: {error}"))
+    AppError::Config(format!(
+        "Cannot load the Phonon English voice pack: {error}"
+    ))
 }
 
 impl TtsEngine for PocketTts {
@@ -59,7 +61,7 @@ impl TtsEngine for PocketTts {
     ) -> Result<(), AppError> {
         if !VOICES.contains(&voice) {
             return Err(AppError::Validation(format!(
-                "Unknown Pocket TTS voice: {voice}"
+                "Unknown daemon voice: {voice}"
             )));
         }
         if !speed.is_finite() || !(0.5..=2.0).contains(&speed) {
@@ -73,12 +75,12 @@ impl TtsEngine for PocketTts {
         let stream = self
             .synth
             .stream_with(text, &SpeechOptions::default().voice(voice))
-            .map_err(|e| AppError::Internal(format!("Pocket TTS generation failed: {e}")))?;
+            .map_err(|e| AppError::Internal(format!("Phonon speech generation failed: {e}")))?;
         let mut tempo = ((speed - 1.0).abs() > f32::EPSILON)
             .then(|| tempo::Tempo::new(self.sample_rate(), speed));
         for chunk in stream {
-            let chunk =
-                chunk.map_err(|e| AppError::Internal(format!("Pocket TTS stream failed: {e}")))?;
+            let chunk = chunk
+                .map_err(|e| AppError::Internal(format!("Phonon speech stream failed: {e}")))?;
             let output = match tempo.as_mut() {
                 Some(tempo) => tempo.process(&chunk),
                 None => chunk,

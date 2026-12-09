@@ -203,7 +203,7 @@
 "settings.expert.toggle" = "Mostrar controles para expertos";
 "settings.expert.toggle.description" = "Desactivado de forma predeterminada. Actívalo si quieres ver todos los controles que ofrece BoBe. Los valores que ya tengas seguirán funcionando cuando vuelvas a desactivarlo.";
 "settings.expert.section.what_changes" = "Qué cambia";
-"settings.expert.section.what_changes.list" = "• Los nombres en clave de los modelos (Pocket TTS, Apple Speech) aparecen junto a los nombres sencillos\n• Las almas, los perfiles y la memoria tienen un modo de Markdown en bruto\n• Los servidores de herramientas (MCP) se pueden editar como JSON en bruto\n• Se muestran los controles del modo sin conexión estricto\n• Está disponible el inicio de sesión alternativo desde la Terminal";
+"settings.expert.section.what_changes.list" = "• Los nombres en clave de los modelos (Phonon, Apple Speech) aparecen junto a los nombres sencillos\n• Las almas, los perfiles y la memoria tienen un modo de Markdown en bruto\n• Los servidores de herramientas (MCP) se pueden editar como JSON en bruto\n• Se muestran los controles del modo sin conexión estricto\n• Está disponible el inicio de sesión alternativo desde la Terminal";
 
 "overlay.error.daemon_disconnected" = "BoBe está sin conexión";
 "overlay.error.daemon_restart" = "Reiniciar";
@@ -574,9 +574,9 @@
 "settings.voice.missing_label" = "No instalados";
 "settings.voice.partial_label" = "Parcial · faltan algunos modelos";
 "settings.voice.model.tts.name" = "Voz de BoBe (texto a voz)";
-"settings.voice.model.tts.name_expert" = "Pocket TTS · inglés · Q8";
+"settings.voice.model.tts.name_expert" = "Phonon 31M · inglés · Q8";
 "settings.voice.model.tts.purpose" = "Habla en inglés con seis voces. Más adelante habrá más paquetes de idiomas.";
-"settings.voice.model.tts.size" = "~170 MB";
+"settings.voice.model.tts.size" = "~66 MB";
 "settings.voice.model.stt.name" = "Oído";
 "settings.voice.model.stt.name_expert_format" = "Apple Speech · %@";
 "settings.voice.model.stt.purpose" = "Te oye en el idioma que elegiste. macOS lo descarga y lo actualiza.";

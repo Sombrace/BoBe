@@ -213,7 +213,7 @@
 "settings.expert.toggle" = "Experteneinstellungen anzeigen";
 "settings.expert.toggle.description" = "Standardmäßig aus. Schalte es ein, wenn du jeden Regler sehen willst, den BoBe bietet. Bestehende Werte gelten weiter, wenn du es wieder ausschaltest.";
 "settings.expert.section.what_changes" = "Was sich ändert";
-"settings.expert.section.what_changes.list" = "• Codenamen der Modelle (Pocket TTS, Apple Speech) erscheinen neben den verständlichen Namen\n• Souls, Profile und Gedächtnis erhalten einen Rohtextmodus für Markdown\n• Werkzeugserver (MCP) lassen sich als JSON-Rohtext bearbeiten\n• Einstellungen für den strikten Offlinemodus werden sichtbar\n• Die Anmeldung über das Terminal steht als Ausweichlösung bereit";
+"settings.expert.section.what_changes.list" = "• Codenamen der Modelle (Phonon, Apple Speech) erscheinen neben den verständlichen Namen\n• Souls, Profile und Gedächtnis erhalten einen Rohtextmodus für Markdown\n• Werkzeugserver (MCP) lassen sich als JSON-Rohtext bearbeiten\n• Einstellungen für den strikten Offlinemodus werden sichtbar\n• Die Anmeldung über das Terminal steht als Ausweichlösung bereit";
 
 "overlay.error.daemon_disconnected" = "BoBe ist offline";
 "overlay.error.daemon_restart" = "Neu starten";
@@ -598,9 +598,9 @@
 "settings.voice.missing_label" = "Nicht installiert";
 "settings.voice.partial_label" = "Unvollständig · einige Modelle fehlen";
 "settings.voice.model.tts.name" = "BoBes Stimme (Sprachausgabe)";
-"settings.voice.model.tts.name_expert" = "Pocket TTS · Englisch · Q8";
+"settings.voice.model.tts.name_expert" = "Phonon 31M · Englisch · Q8";
 "settings.voice.model.tts.purpose" = "Englische Sprachausgabe mit sechs Stimmen. Weitere Sprachpakete folgen.";
-"settings.voice.model.tts.size" = "ca. 170 MB";
+"settings.voice.model.tts.size" = "ca. 66 MB";
 "settings.voice.model.stt.name" = "Gehör";
 "settings.voice.model.stt.name_expert_format" = "Apple Speech · %@";
 "settings.voice.model.stt.purpose" = "Hört dich in der gewählten Sprache. macOS lädt und aktualisiert es.";

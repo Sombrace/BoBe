@@ -197,7 +197,7 @@ pub(crate) async fn run_text_turn(
             send_error(
                 output,
                 "engines_unavailable",
-                "Pocket TTS English pack is not installed",
+                "The Phonon English voice pack is not installed",
             )
             .await;
             send_state(output, VoicePhase::Listening, turn_id).await;
