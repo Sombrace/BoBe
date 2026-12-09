@@ -41,8 +41,21 @@ input.on("line", line => {
   const reply = (result: unknown): void => {
     process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, result })}\n`);
   };
-  if (value.method === "initialize") {
+  const stateless = process.env.BOBE_TEST_STATELESS;
+  if (value.method === "initialize" && stateless) {
+    const rejection = { jsonrpc: "2.0", id, error: { code: -32022, message: "Unsupported protocol version" } };
+    process.stdout.write(`${JSON.stringify(rejection)}\n`, () => {
+      if (stateless === "exit") process.exit(0);
+    });
+  } else if (value.method === "initialize" && process.env.BOBE_TEST_INITIALIZE_ERROR) {
+    process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: process.env.BOBE_TEST_INITIALIZE_ERROR } })}\n`);
+  } else if (value.method === "initialize") {
     reply({ protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "bobe-test", version: "1" } });
+  } else if (value.method === "server/discover" && stateless) {
+    reply({
+      supportedVersions: ["2026-07-28"], capabilities: { tools: {} },
+      _meta: { "io.modelcontextprotocol/serverInfo": { name: "bobe-test", version: "1" } },
+    });
   } else if (value.method === "tools/list") {
     const paginated = process.env.BOBE_TEST_PAGINATION === "1";
     const secondPage = isRecord(value.params) && value.params.cursor === "next";

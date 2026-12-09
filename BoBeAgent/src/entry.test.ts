@@ -73,6 +73,22 @@ test("malformed entry input fails without echoing credential or prompt bytes to 
   assert.ok(stderr.includes("Malformed RPC JSON"));
 });
 
+test("a malformed proxy fails through the redacted worker report", async t => {
+  const paths = await fixture(t);
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./main.ts", import.meta.url))], {
+    cwd: paths.workspace, stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, HTTPS_PROXY: "http://owner:pass/word@" },
+  });
+  const exited = once(child, "exit");
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+  child.stdin.end();
+  const [code] = await exited;
+  assert.equal(code, 1);
+  assert.ok(stderr.startsWith("BoBe pi worker failed:"), stderr);
+  assert.equal(stderr.includes("pass/word"), false);
+});
+
 test("provider requests travel through the proxy the daemon passes to the worker", async t => {
   const paths = await fixture(t);
   await using provider = createServer((_request, response) => {

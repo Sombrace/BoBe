@@ -71,6 +71,7 @@ export class Redactor {
     let message = errorMessage(error);
     for (const secret of this.secrets) message = message.replaceAll(secret, "[redacted]");
     return message
+      .replace(/\b([a-z][a-z0-9+.-]*:\/{0,2})[^\s@]*@/gi, "$1[redacted]@")
       .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
       .replace(/\b(?:sk-|gh[opusr]_|github_pat_)[A-Za-z0-9_-]+/g, "[redacted]")
       .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted]")

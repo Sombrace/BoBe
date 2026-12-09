@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { configuration, configureMcp, fixture, host, mcpChat, userText } from "./test-support.ts";
+import { configuration, configureMcp, fixture, host, mcpChat, mcpFixture, userText } from "./test-support.ts";
 import { isRecord } from "./protocol.ts";
 import type { WorkerHost } from "./worker.ts";
 
@@ -38,6 +38,48 @@ test("native pi MCP connects, honors exclusions, executes, reloads, and closes i
   await worker.request({ id: 502, method: "reload", params: { mcp: { servers: {} } } });
   assert.deepEqual(await worker.request({ id: 503, method: "mcp_status", params: {} }), []);
   assert.throws(() => process.kill(pid, 0), error => isRecord(error) && error.code === "ESRCH");
+});
+
+test("a reload adds MCP servers on the stateless 2026-07-28 revision, including one that exits after rejecting initialize", async t => {
+  const paths = await fixture(t);
+  const starts = join(paths.root, "stateless-starts");
+  await mkdir(starts, { mode: 0o700 });
+  const server = (env: Record<string, string>) => ({
+    command: process.execPath, args: [mcpFixture], env, timeout_ms: 15_000, excluded_tools: ["hidden"],
+  });
+  let count = 0;
+  const { worker } = await host(t, configuration(paths), () => ++count === 1
+    ? { tools: [{ id: "mcp-1", name: "mcp__restarted__echo", arguments: { text: "stateless echo" } }] }
+    : { text: "Stateless MCP completed." });
+  await worker.request({ id: 2, method: "reload", params: { mcp: { servers: {
+    discovered: server({ BOBE_TEST_STATELESS: "discover" }),
+    restarted: server({ BOBE_TEST_STATELESS: "exit", BOBE_TEST_START_DIR: starts, BOBE_TEST_START_LIMIT: "8" }),
+  } } } });
+  assert.deepEqual(await worker.request({ id: 3, method: "mcp_status", params: {} }), [
+    { name: "discovered", connected: true, status: "connected", error: null },
+    { name: "restarted", connected: true, status: "connected", error: null },
+  ]);
+  for (const [index, name] of ["discovered", "restarted"].entries()) {
+    assert.deepEqual(await worker.request({ id: 4 + index, method: "mcp_tools", params: { server_name: name } }), [
+      { name: "echo", description: "Controlled echo tool" },
+      { name: "wait", description: "Controlled wait tool" },
+    ]);
+  }
+  assert.equal((await readdir(starts)).length, 4, "each connection restarts once");
+  await worker.request({ id: 6, method: "chat", params: mcpChat });
+  assert.equal(count, 2);
+});
+
+test("an MCP server that refuses initialize and discovery fails the reload with its own error", async t => {
+  const paths = await fixture(t);
+  const { worker } = await host(t, configuration(paths), () => ({ text: "Still here." }));
+  const started = Date.now();
+  await assert.rejects(worker.request({ id: 2, method: "reload", params: { mcp: { servers: { broken: {
+    command: process.execPath, args: [mcpFixture], env: { BOBE_TEST_INITIALIZE_ERROR: "Broken server" },
+    timeout_ms: 15_000, excluded_tools: [],
+  } } } } }), /MCP server broken: Broken server/);
+  assert.ok(Date.now() - started < 15_000);
+  assert.deepEqual(await worker.request({ id: 3, method: "mcp_status", params: {} }), []);
 });
 
 test("native MCP in-flight tools settle on abort and owned servers stop at shutdown", async t => {

@@ -18,7 +18,7 @@ use crate::util::process_group::signal_group;
 use crate::util::time::Timestamp;
 
 const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
-pub(crate) const HARNESS_VERSION: &str = "1.6.0";
+pub(crate) const HARNESS_VERSION: &str = "1.8.0";
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(30);
 type Reply = Result<Value, String>;
 type PendingReplies = HashMap<i64, oneshot::Sender<Reply>>;

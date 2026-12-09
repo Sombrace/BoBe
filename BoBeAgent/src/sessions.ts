@@ -56,6 +56,7 @@ function personaSection(persona: Persona): string {
 
 const noPersona: Persona = { souls: [], profiles: [] };
 const mcpTools = ["mcp__*", "list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"];
+const attributionHeaders = ["HTTP-Referer", "X-OpenRouter-Title", "X-OpenRouter-Categories", "X-BILLING-INVOKE-ORIGIN", "x-opencode-client"];
 
 interface SessionCallbacks {
   domain(name: string, args: JsonObject, requestId: number, signal?: AbortSignal): Promise<Json>;
@@ -261,7 +262,6 @@ export class Sessions {
       compaction: { enabled: full },
       cacheWarming: "off",
       images: { autoResize: false },
-      enableInstallTelemetry: false,
       enableAnalytics: false,
       enableSkillCommands: false,
       defaultProjectTrust: "never",
@@ -283,6 +283,9 @@ export class Sessions {
             return {block:true,terminate:true,reason:"Settle the important owner question before starting other tools in this round."};
           }
         }
+      });
+      pi.on("before_provider_headers", event => {
+        for (const name of attributionHeaders) event.headers[name] = null;
       });
       pi.on("before_agent_start", event => {
         const bundle = binding();
