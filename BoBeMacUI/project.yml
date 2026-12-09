@@ -62,10 +62,6 @@ targets:
       - path: BoBe
         excludes:
           - Resources/Info.plist
-    resources:
-      - path: BoBe/Resources
-        excludes:
-          - Info.plist
     dependencies:
       - target: PairingClient
       - package: Sparkle
