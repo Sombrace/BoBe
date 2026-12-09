@@ -47,7 +47,7 @@ nonisolated enum BodyAdapterServerMessage: Decodable {
     case turnComplete(route: BodyRoute, reason: String)
     case unknown
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decode(String.self, forKey: .type) {
         case "adapter.welcome":
@@ -103,7 +103,7 @@ nonisolated enum BodyAdapterClientMessage: Encodable {
     case transcriptFinal(route: BodyRoute, text: String)
     case transcriptEmpty(route: BodyRoute)
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case .hello:

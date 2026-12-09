@@ -21,6 +21,8 @@ let package = Package(
             swiftSettings: [
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
                 .enableUpcomingFeature("InferIsolatedConformances"),
+                .enableUpcomingFeature("ExistentialAny"),
+                .enableUpcomingFeature("MemberImportVisibility"),
                 .treatAllWarnings(as: .error),
                 .unsafeFlags([
                     "-import-objc-header", "\(packageDirectory)/PairingClient/PairingClient-Bridging-Header.h",
@@ -52,6 +54,8 @@ let package = Package(
                 .defaultIsolation(MainActor.self),
                 .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
                 .enableUpcomingFeature("InferIsolatedConformances"),
+                .enableUpcomingFeature("ExistentialAny"),
+                .enableUpcomingFeature("MemberImportVisibility"),
                 .treatAllWarnings(as: .error),
             ],
             linkerSettings: [

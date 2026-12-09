@@ -1,5 +1,5 @@
-@preconcurrency import AudioToolbox
-@preconcurrency import AVFoundation
+import AudioToolbox
+import AVFoundation
 import Foundation
 import Observation
 import OSLog
@@ -141,7 +141,7 @@ public final class VoicePipeline {
     var ttsLevelDecayTask: Task<Void, Never>?
     var lastTtsRmsAt: ContinuousClock.Instant?
     private var welcomeObserver: NotificationCenter.ObservationToken?
-    private var engineConfigurationObserver: NSObjectProtocol?
+    private var engineConfigurationObserver: any NSObjectProtocol?
     let keepalivePingInterval: Duration = .seconds(25)
 
     var isWarm = false

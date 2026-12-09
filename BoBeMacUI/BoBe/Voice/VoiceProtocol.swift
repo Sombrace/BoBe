@@ -30,7 +30,7 @@ nonisolated enum ClientVoiceMessage: Codable {
     case ttsPlaybackStarted(turnId: String, synthesisMs: UInt64)
     case ttsPlaybackComplete(turnId: String)
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case let .hello(sessionId, voiceId, speed, speechOffer):
@@ -72,7 +72,7 @@ nonisolated enum ClientVoiceMessage: Codable {
         }
     }
 
-    init(from _: Decoder) throws {
+    init(from _: any Decoder) throws {
         throw DecodingError.dataCorrupted(
             DecodingError.Context(codingPath: [], debugDescription: "ClientVoiceMessage is encode-only")
         )
@@ -110,7 +110,7 @@ nonisolated enum ServerVoiceMessage: Decodable {
     case error(code: String, message: String)
     case unknown(type: String)
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let type = try c.decode(String.self, forKey: .type)
         switch type {

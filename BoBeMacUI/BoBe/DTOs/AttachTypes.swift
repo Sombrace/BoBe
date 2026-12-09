@@ -47,7 +47,7 @@ nonisolated enum CapabilityStateWire: String, Codable, Sendable {
     case unsupported
     case unknown
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = CapabilityStateWire(rawValue: raw) ?? .unknown
     }
@@ -63,7 +63,7 @@ nonisolated enum ReadinessStateWire: String, Codable, Sendable, Equatable {
     case notReady = "not_ready"
     case unknown
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = ReadinessStateWire(rawValue: raw) ?? .unknown
     }

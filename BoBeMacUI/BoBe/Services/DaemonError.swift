@@ -13,13 +13,13 @@ nonisolated enum DaemonError: Error, LocalizedError {
 }
 
 nonisolated struct AnyEncodable: Encodable {
-    private let encode: (Encoder) throws -> Void
+    private let encode: (any Encoder) throws -> Void
 
     init(_ wrapped: any Encodable) {
         self.encode = wrapped.encode
     }
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         try self.encode(encoder)
     }
 }

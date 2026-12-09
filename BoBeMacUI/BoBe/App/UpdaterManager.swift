@@ -66,7 +66,7 @@ final class UpdaterManager: NSObject, SPUUpdaterDelegate {
         self.feedURLString
     }
 
-    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain {
             updaterLogger.info("Update check skipped (network): \(error.localizedDescription)")

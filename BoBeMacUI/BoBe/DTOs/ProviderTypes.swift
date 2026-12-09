@@ -114,7 +114,7 @@ nonisolated struct ProviderProfileWire: Codable, Identifiable, Sendable, Equatab
         self.restartRequired = restartRequired
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let kind = try container.decode(ProviderKindWire.self, forKey: .kind)
         self.init(
