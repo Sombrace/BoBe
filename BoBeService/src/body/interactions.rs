@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -16,6 +15,7 @@ use super::outbound::{OutboundSender, send_json};
 use super::protocol::PROTOCOL_MAJOR;
 use crate::error::AppError;
 use crate::runtime::message_requests::{RequestDelivery, RequestEvent};
+use crate::util::time::Timestamp;
 
 const MAX_SENSORS: usize = 16;
 const SENSOR_TTL: Duration = Duration::from_mins(5);
@@ -51,7 +51,7 @@ pub(crate) struct SensorSample {
     pub(crate) sequence: u32,
     pub(crate) value: Value,
     pub(crate) unit: String,
-    pub(crate) observed_at: DateTime<Utc>,
+    pub(crate) observed_at: Timestamp,
 }
 
 #[derive(Deserialize)]
@@ -473,7 +473,7 @@ impl BodyGateway {
                             sequence: input.sequence,
                             value: input.value,
                             unit: input.unit,
-                            observed_at: Utc::now(),
+                            observed_at: Timestamp::now(),
                         },
                         now,
                         connection.generation,

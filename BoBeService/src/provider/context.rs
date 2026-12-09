@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Local};
-
 use crate::provider::{DomainTools, InterruptedReply, MemoryFile};
 
 use super::WorkerClass;
@@ -47,10 +45,10 @@ fn escape_markers(text: &str, bracket: &str) -> String {
     escaped
 }
 
-pub(crate) fn local_time(now: DateTime<Local>) -> String {
+pub(crate) fn local_time(now: &jiff::ZonedDateTime) -> String {
     format!(
         "Current local time: {}.",
-        now.format("%Y-%m-%d %H:%M:%S %z")
+        now.strftime("%Y-%m-%d %H:%M:%S %z")
     )
 }
 
@@ -237,13 +235,13 @@ mod tests {
 
     #[test]
     fn local_time_is_the_only_turn_fact() {
-        let now = Local::now();
+        let now = jiff::civil::date(2026, 1, 15)
+            .at(9, 30, 15, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::fixed(jiff::tz::offset(1)))
+            .unwrap();
         assert_eq!(
-            local_time(now),
-            format!(
-                "Current local time: {}.",
-                now.format("%Y-%m-%d %H:%M:%S %z")
-            )
+            local_time(&now),
+            "Current local time: 2026-01-15 09:30:15 +0100."
         );
     }
 }

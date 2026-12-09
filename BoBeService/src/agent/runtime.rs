@@ -337,7 +337,7 @@ impl PiChat {
                     "channel": if prompt.channel == TurnChannel::Voice { "voice" } else { "text" },
                     "context": format!(
                         "{}\n{}{}",
-                        crate::provider::local_time(chrono::Local::now()),
+                        crate::provider::local_time(&jiff::ZonedDateTime::now()),
                         inputs,
                         interruption,
                     ),
@@ -627,7 +627,7 @@ async fn auxiliary_context(
     let memory = crate::provider::inert_text(&context.body(class).await?);
     Ok(format!(
         "{memory}\n\n{}",
-        crate::provider::local_time(chrono::Local::now())
+        crate::provider::local_time(&jiff::ZonedDateTime::now())
     ))
 }
 

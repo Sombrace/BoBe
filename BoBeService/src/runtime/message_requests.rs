@@ -13,6 +13,7 @@ use crate::models::ids::{ConversationChannelId, ConversationTurnId};
 use crate::runtime::run_registry::RunKind;
 use crate::runtime::run_registry::RunRegistry;
 use crate::runtime::session::RuntimeSession;
+use crate::util::time::Timestamp;
 
 pub(crate) struct MessageRequests {
     pool: sqlx::SqlitePool,
@@ -90,7 +91,7 @@ impl MessageRequests {
         delivery: Option<RequestDelivery>,
         channel: ConversationChannelId,
     ) -> Result<RequestAcceptance, AppError> {
-        let received_at = chrono::Utc::now();
+        let received_at = Timestamp::now();
         let _personal = Arc::clone(&self.personal_data)
             .try_read_owned()
             .map_err(|_| AppError::Conflict("personal data maintenance is active".into()))?;

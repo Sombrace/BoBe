@@ -9,6 +9,7 @@ use sqlx::Connection;
 use crate::error::AppError;
 use crate::util::paths::DataPaths;
 use crate::util::text::hex_encode;
+use crate::util::time::Timestamp;
 
 const DATABASE_ARTIFACT: &str = "database/data.sqlite3";
 const CONFIG_ARTIFACT: &str = "config/config.toml";
@@ -37,7 +38,7 @@ pub(crate) struct BackupManifest {
     pub(crate) database_schema: i64,
     pub(crate) runtime_authority_id: uuid::Uuid,
     pub(crate) runtime_authority_epoch: i64,
-    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: Timestamp,
     pub(crate) files: Vec<BackupFile>,
     pub(crate) reauthentication_required: Vec<String>,
 }
@@ -196,7 +197,7 @@ async fn create_with_database(
     crate::util::paths::prepare_private_directory(&backups, "owner backups")?;
     let name = format!(
         "backup-{}-{}",
-        chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ"),
+        Timestamp::now().get().strftime("%Y%m%dT%H%M%S%.3fZ"),
         uuid::Uuid::new_v4().simple()
     );
     let staging = backups.join(format!(".{name}.tmp"));
@@ -276,7 +277,7 @@ async fn create_with_database(
             database_schema,
             runtime_authority_id: authority_id,
             runtime_authority_epoch: authority_epoch,
-            created_at: chrono::Utc::now(),
+            created_at: Timestamp::now(),
             files,
             reauthentication_required: vec![
                 "GUI endpoint pairing (Data Protection Keychain)".into(),

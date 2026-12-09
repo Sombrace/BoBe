@@ -2,7 +2,6 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use chrono::Utc;
 use rcgen::{
     CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, KeyPair, PublicKeyData,
 };
@@ -15,6 +14,7 @@ use x509_parser::prelude::FromDer;
 use crate::error::AppError;
 use crate::util::paths::DataPaths;
 use crate::util::text::hex_encode;
+use crate::util::time::Timestamp;
 
 const CERTIFICATE_VALIDITY: Duration = Duration::from_hours(397 * 24);
 const RENEWAL_WINDOW: Duration = Duration::from_hours(30 * 24);
@@ -25,7 +25,7 @@ pub(crate) struct AutomaticTlsIdentity {
     pub(crate) private_key_path: PathBuf,
     pub(crate) spki_sha256: String,
     pub(crate) hosts: Vec<String>,
-    pub(crate) generated_at: chrono::DateTime<Utc>,
+    pub(crate) generated_at: Timestamp,
 }
 
 struct CertificateFacts {
@@ -95,7 +95,7 @@ pub(crate) async fn ensure(
 
     crate::util::durable_fs::durable_remove_entry(&paths.tls_dir()).await?;
     prepare_tls_directory(paths).await?;
-    let key_pair = KeyPair::generate()
+    let key_pair = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)
         .map_err(|error| AppError::Internal(format!("generate TLS key: {error}")))?;
     let certificate_pem =
         issue_certificate(&key_pair, &hosts, SystemTime::now(), CERTIFICATE_VALIDITY)?;
@@ -104,7 +104,7 @@ pub(crate) async fn ensure(
         certificate_path,
         private_key_path,
         hosts,
-        generated_at: Utc::now(),
+        generated_at: Timestamp::now(),
     };
     crate::util::durable_fs::atomic_write_mode(
         &identity.private_key_path,
@@ -150,7 +150,7 @@ async fn renew_identity(
         private_key_path,
         spki_sha256,
         hosts,
-        generated_at: Utc::now(),
+        generated_at: Timestamp::now(),
     };
     crate::util::durable_fs::atomic_write_mode(
         &metadata_path,

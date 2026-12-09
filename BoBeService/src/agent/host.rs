@@ -15,6 +15,7 @@ use super::process::{OwnedProcesses, ProcessPurpose, ProcessRequest};
 use crate::error::AppError;
 use crate::provider::{ChatDelta, DomainTools, McpRuntimeConfig, SkillCreateParams, SkillStore};
 use crate::util::process_group::signal_group;
+use crate::util::time::Timestamp;
 
 const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 pub(crate) const HARNESS_VERSION: &str = "1.6.0";
@@ -1106,7 +1107,7 @@ impl DomainBridge {
         struct Identity {
             schedule_id: uuid::Uuid,
             generation: Option<i64>,
-            at: Option<chrono::DateTime<chrono::Utc>>,
+            at: Option<Timestamp>,
         }
         let identity: Identity = serde_json::from_value(arguments)?;
         let id = identity.schedule_id;

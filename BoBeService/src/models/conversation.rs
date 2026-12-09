@@ -1,21 +1,22 @@
-use chrono::{DateTime, Utc};
+use jiff::SignedDuration;
 
 use super::ids::{ConversationChannelId, ConversationId, ConversationTurnId};
 use super::types::{ConversationState, TurnRole};
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::FromRow)]
 pub(crate) struct Conversation {
     pub(crate) id: ConversationId,
     pub(crate) channel_id: ConversationChannelId,
     pub(crate) state: ConversationState,
-    pub(crate) closed_at: Option<DateTime<Utc>>,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) closed_at: Option<Timestamp>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
 }
 
 impl Conversation {
     pub(crate) fn new_pending() -> Self {
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self {
             id: ConversationId::new(),
             channel_id: ConversationChannelId::OWNER,
@@ -27,7 +28,7 @@ impl Conversation {
     }
 
     pub(crate) fn new_active() -> Self {
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self {
             id: ConversationId::new(),
             channel_id: ConversationChannelId::OWNER,
@@ -54,12 +55,11 @@ impl Conversation {
     pub(crate) fn is_stale_since(
         &self,
         auto_close_minutes: i64,
-        last_user_at: Option<DateTime<Utc>>,
+        last_user_at: Option<Timestamp>,
     ) -> bool {
         let reference = last_user_at.unwrap_or(self.created_at);
-        let elapsed = Utc::now() - reference;
-        elapsed
-            >= chrono::TimeDelta::try_minutes(auto_close_minutes).unwrap_or(chrono::TimeDelta::MAX)
+        let elapsed = Timestamp::now() - reference;
+        elapsed >= SignedDuration::try_from_mins(auto_close_minutes).unwrap_or(SignedDuration::MAX)
     }
 }
 
@@ -70,8 +70,8 @@ pub(crate) struct ConversationTurn {
     pub(crate) content: String,
     pub(crate) is_complete: bool,
     pub(crate) conversation_id: ConversationId,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
 }
 
 impl ConversationTurn {
@@ -95,7 +95,7 @@ impl ConversationTurn {
         content: String,
         is_complete: bool,
     ) -> Self {
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self {
             id,
             role,
@@ -109,16 +109,16 @@ impl ConversationTurn {
 
     pub(crate) fn append_content(&mut self, delta: &str) {
         self.content.push_str(delta);
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
     }
 
     pub(crate) fn replace_content(&mut self, content: String) {
         self.content = content;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
     }
 
     pub(crate) fn set_complete(&mut self, is_complete: bool) {
         self.is_complete = is_complete;
-        self.updated_at = Utc::now();
+        self.updated_at = Timestamp::now();
     }
 }

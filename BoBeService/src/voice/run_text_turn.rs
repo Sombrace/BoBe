@@ -5,10 +5,12 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
+use tokio_util::task::AbortOnDropHandle;
 use tracing::{debug, error, warn};
 
 use crate::models::ids::conversation_turn_id_from_wire_id;
 use crate::speech::protocol::{ServerMessage, VoicePhase};
+use crate::util::time::Timestamp;
 use crate::voice::context::VoiceContext;
 use crate::voice::filler_library::FillerKind;
 use crate::voice::output::VoiceOutput;
@@ -18,7 +20,6 @@ use crate::voice::session::{PlaybackReport, SessionVoiceConfig};
 use crate::voice::sinks::filler_frames;
 use crate::voice::spoken::SpokenScript;
 use crate::voice::synthesis::spawn_tts_task;
-use tokio_util::task::AbortOnDropHandle;
 
 pub(crate) const FILLER_TRIGGER: Duration = Duration::from_millis(800);
 const SENTENCE_PAUSE: Duration = Duration::from_millis(250);
@@ -72,7 +73,7 @@ pub(crate) async fn run_text_turn(
     script: Arc<SpokenScript>,
     admission: VoiceTurnAdmission,
 ) {
-    let received_at = chrono::Utc::now();
+    let received_at = Timestamp::now();
     let engines = &ctx.engines;
     let output = &ctx.output;
     let runtime_session = &ctx.runtime_session;

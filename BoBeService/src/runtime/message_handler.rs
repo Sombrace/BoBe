@@ -1,7 +1,6 @@
 use std::mem::DropGuard;
 use std::sync::Arc;
 
-use chrono::Utc;
 use tracing::{error, info, warn};
 
 use crate::agent::PiRuntime;
@@ -15,6 +14,7 @@ use crate::util::sse::event_queue::EventQueue;
 use crate::util::sse::factories::error_event;
 use crate::util::sse::indicator_guard::IndicatorGuard;
 use crate::util::sse::types::IndicatorType;
+use crate::util::time::Timestamp;
 
 const UPDATE_DECISION_INSTRUCTIONS: &str = "Decide whether to OFFER AN UPDATE about work already performed, \
      not whether the companion may start working. A communication surface is connected; that alone does not \
@@ -139,7 +139,7 @@ impl MessageHandler {
         &self,
         channel: ConversationChannelId,
         text: &str,
-        received_at: chrono::DateTime<Utc>,
+        received_at: Timestamp,
     ) -> Result<Option<uuid::Uuid>, AppError> {
         self.jobs
             .bind_presented_input(channel, text, received_at)
@@ -303,7 +303,10 @@ impl MessageHandler {
             .await;
         if success
             && job.goal_id.is_some()
-            && let Err(error) = self.cooldown_repo.update_last_engagement(Utc::now()).await
+            && let Err(error) = self
+                .cooldown_repo
+                .update_last_engagement(Timestamp::now())
+                .await
         {
             warn!(%error,"background.update_cooldown_failed");
         }
@@ -325,7 +328,7 @@ impl MessageHandler {
     {
         if let Err(e) = self
             .cooldown_repo
-            .update_last_user_response(Utc::now())
+            .update_last_user_response(Timestamp::now())
             .await
         {
             warn!(error = %e, "message_handler.cooldown_update_failed");

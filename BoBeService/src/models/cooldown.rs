@@ -1,25 +1,26 @@
-use chrono::{DateTime, TimeDelta, Utc};
+use jiff::SignedDuration;
 
 use super::ids::CooldownId;
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Clone)]
 pub(crate) struct CooldownInfo {
-    pub(crate) remaining: TimeDelta,
+    pub(crate) remaining: SignedDuration,
     pub(crate) cooldown_type: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::FromRow)]
 pub(crate) struct Cooldown {
     pub(crate) id: CooldownId,
-    pub(crate) last_engagement: Option<DateTime<Utc>>,
-    pub(crate) last_user_response: Option<DateTime<Utc>>,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) last_engagement: Option<Timestamp>,
+    pub(crate) last_user_response: Option<Timestamp>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
 }
 
 impl Cooldown {
     pub(crate) fn new() -> Self {
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self {
             id: CooldownId::new(),
             last_engagement: None,
@@ -34,10 +35,11 @@ impl Cooldown {
         base_minutes: i64,
         extended_minutes: i64,
     ) -> Option<CooldownInfo> {
-        let now = Utc::now();
+        let now = Timestamp::now();
 
         if let Some(last_response) = self.last_user_response {
-            let extended = TimeDelta::try_minutes(extended_minutes).unwrap_or(TimeDelta::MAX);
+            let extended =
+                SignedDuration::try_from_mins(extended_minutes).unwrap_or(SignedDuration::MAX);
             let elapsed = now - last_response;
             if elapsed < extended {
                 return Some(CooldownInfo {
@@ -48,7 +50,7 @@ impl Cooldown {
         }
 
         if let Some(last_eng) = self.last_engagement {
-            let base = TimeDelta::try_minutes(base_minutes).unwrap_or(TimeDelta::MAX);
+            let base = SignedDuration::try_from_mins(base_minutes).unwrap_or(SignedDuration::MAX);
             let elapsed = now - last_eng;
             if elapsed < base {
                 return Some(CooldownInfo {

@@ -10,6 +10,7 @@ use crate::db::agent_job_repo::{AgentJobRepo, JobStatus};
 use crate::error::AppError;
 use crate::runtime::run_registry::{RunKind, RunRegistry};
 use crate::runtime::session::RuntimeSession;
+use crate::util::time::Timestamp;
 
 const MAX_ACTIVE: usize = 2;
 const STOPPED_UNEXPECTEDLY: &str = "Background work stopped unexpectedly; external effects may be incomplete. Inspect before resuming.";
@@ -214,7 +215,7 @@ impl BackgroundWork {
         self.jobs
             .release_owner_answers(&self.schedule_route)
             .await?;
-        let now = chrono::Utc::now();
+        let now = Timestamp::now();
         for schedule in self.jobs.due_schedules(now).await? {
             if !self.jobs.queue_has_capacity().await? {
                 break;

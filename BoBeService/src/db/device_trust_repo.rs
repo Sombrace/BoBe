@@ -1,4 +1,4 @@
-use chrono::{DateTime, TimeDelta, Utc};
+use jiff::SignedDuration;
 use sha2::{Digest, Sha256};
 use sqlx::{FromRow, SqlitePool};
 use uuid::Uuid;
@@ -7,6 +7,7 @@ use crate::api::middleware::ENDPOINT_CREDENTIAL_PREFIX;
 use crate::api::scope::{Scope, ScopeSet};
 use crate::error::AppError;
 use crate::util::text::{constant_time_eq, hex_decode, hex_encode};
+use crate::util::time::Timestamp;
 
 const SECRET_BYTES: usize = 32;
 
@@ -21,9 +22,9 @@ struct BodyCredentialRow {
     protocol_max: i64,
     capabilities_json: String,
     observed_capabilities_json: String,
-    revoked_at: Option<DateTime<Utc>>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    revoked_at: Option<Timestamp>,
+    created_at: Timestamp,
+    updated_at: Timestamp,
     trust_certificate_sha256: Vec<u8>,
 }
 
@@ -52,7 +53,7 @@ struct BearerAuthenticationRow {
     endpoint_id: String,
     verifier: Option<Vec<u8>>,
     issued_authority_epoch: Option<i64>,
-    last_used_at: Option<DateTime<Utc>>,
+    last_used_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug)]
@@ -248,7 +249,7 @@ impl DeviceTrustRepo {
         let scopes = self.active_scopes(&record.endpoint_id).await?;
         if record
             .last_used_at
-            .is_none_or(|used| used <= Utc::now() - TimeDelta::minutes(5))
+            .is_none_or(|used| used <= Timestamp::now() - SignedDuration::from_mins(5))
         {
             sqlx::query(
                 "UPDATE endpoint_credentials

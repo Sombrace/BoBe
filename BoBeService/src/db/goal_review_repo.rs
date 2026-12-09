@@ -4,7 +4,7 @@ use super::agent_job_repo::{
 use super::agent_schedule_repo::next_due;
 use crate::error::AppError;
 use crate::provider::WorkloadRoute;
-use chrono::{DateTime, SecondsFormat, Utc};
+use crate::util::time::Timestamp;
 
 pub(crate) struct GoalReviewWork {
     pub(crate) priority: u8,
@@ -14,8 +14,8 @@ pub(crate) struct GoalReviewWork {
 const PREVIOUS_OUTPUT_MAX_BYTES: usize = 8000;
 const PREVIOUS_ERROR_MAX_BYTES: usize = 1000;
 
-fn timestamp(time: DateTime<Utc>) -> String {
-    time.to_rfc3339_opts(SecondsFormat::Millis, true)
+fn timestamp(time: Timestamp) -> String {
+    time.millis()
 }
 
 fn review_context(goal: crate::models::ids::GoalId, previous: Option<&AgentJob>) -> String {
@@ -42,7 +42,7 @@ impl AgentJobRepo {
     pub(crate) async fn idle_goal_reviews(
         &self,
         goal: crate::models::ids::GoalId,
-        unchanged_since: DateTime<Utc>,
+        unchanged_since: Timestamp,
     ) -> Result<u32, AppError> {
         let reviews: u32 = sqlx::query_scalar(
             "SELECT count(*) FROM agent_jobs WHERE goal_id=?1 AND source_key LIKE 'goal:%' AND status='completed' AND created_at>?2",
@@ -56,7 +56,7 @@ impl AgentJobRepo {
 
     pub(crate) async fn goal_review_due(
         &self,
-        now: DateTime<Utc>,
+        now: Timestamp,
         interval: u32,
     ) -> Result<bool, AppError> {
         let cadence: Option<(String, u32)> = sqlx::query_as(
@@ -72,7 +72,7 @@ impl AgentJobRepo {
         work: Vec<GoalReviewWork>,
         route: &WorkloadRoute,
         interval: u32,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<usize, AppError> {
         if interval == 0 {
             return Err(AppError::Validation(
@@ -172,7 +172,7 @@ impl AgentJobRepo {
             outstanding += 1;
         }
         if complete {
-            let due = due.parse::<DateTime<Utc>>().map_err(|error| {
+            let due = due.parse::<Timestamp>().map_err(|error| {
                 AppError::Internal(format!("invalid retained goal clock: {error}"))
             })?;
             sqlx::query("UPDATE runtime_cadences SET next_due_at=?1 WHERE key='goals'")
@@ -190,6 +190,8 @@ impl AgentJobRepo {
 
 #[cfg(test)]
 mod tests {
+    use jiff::SignedDuration;
+
     use super::*;
     use crate::models::ids::GoalId;
 
@@ -218,7 +220,7 @@ mod tests {
         let pool = crate::db::test_helpers::in_memory_pool().await;
         let repo = AgentJobRepo::new(pool.clone());
         let goal = GoalId::new();
-        let now = "2026-01-01T10:00:00Z".parse::<DateTime<Utc>>().unwrap();
+        let now = "2026-01-01T10:00:00Z".parse::<Timestamp>().unwrap();
         assert_eq!(
             repo.review_goals(work(goal), &route(), 3600, now)
                 .await
@@ -239,7 +241,7 @@ mod tests {
         let restarted = AgentJobRepo::new(pool.clone());
         assert!(
             !restarted
-                .goal_review_due(now + chrono::TimeDelta::minutes(30), 3600)
+                .goal_review_due(now + SignedDuration::from_mins(30), 3600)
                 .await
                 .unwrap()
         );
@@ -249,7 +251,7 @@ mod tests {
                     work(goal),
                     &route(),
                     3600,
-                    now + chrono::TimeDelta::minutes(30)
+                    now + SignedDuration::from_mins(30)
                 )
                 .await
                 .unwrap(),
@@ -261,7 +263,7 @@ mod tests {
                     work(goal),
                     &route(),
                     3600,
-                    now + chrono::TimeDelta::hours(5)
+                    now + SignedDuration::from_hours(5)
                 )
                 .await
                 .unwrap(),
@@ -282,7 +284,7 @@ mod tests {
         let pool = crate::db::test_helpers::in_memory_pool().await;
         let repo = AgentJobRepo::new(pool.clone());
         let goal = GoalId::new();
-        let now = "2026-01-01T10:00:00Z".parse::<DateTime<Utc>>().unwrap();
+        let now = "2026-01-01T10:00:00Z".parse::<Timestamp>().unwrap();
         repo.review_goals(work(goal), &route(), 3600, now)
             .await
             .unwrap();
@@ -299,7 +301,7 @@ mod tests {
                 work(goal),
                 &route(),
                 3600,
-                now + chrono::TimeDelta::hours(2)
+                now + SignedDuration::from_hours(2)
             )
             .await
             .unwrap(),
@@ -327,7 +329,7 @@ mod tests {
         let pool = crate::db::test_helpers::in_memory_pool().await;
         let repo = AgentJobRepo::new(pool.clone());
         let goal = GoalId::new();
-        let now = Utc::now();
+        let now = Timestamp::now();
         sqlx::query("CREATE TRIGGER fail_review BEFORE INSERT ON agent_jobs BEGIN SELECT RAISE(ABORT,'review failed'); END").execute(&pool).await.unwrap();
         assert!(
             repo.review_goals(work(goal), &route(), 3600, now)

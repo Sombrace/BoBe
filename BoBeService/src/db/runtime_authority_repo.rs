@@ -1,9 +1,9 @@
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use crate::error::AppError;
+use crate::util::time::Timestamp;
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct RuntimeIdentity {
@@ -12,7 +12,7 @@ pub(crate) struct RuntimeIdentity {
     pub(crate) runtime_incarnation_id: Uuid,
     pub(crate) daemon_version: &'static str,
     pub(crate) schema_version: i64,
-    pub(crate) started_at: DateTime<Utc>,
+    pub(crate) started_at: Timestamp,
 }
 
 pub(crate) async fn claim(
@@ -23,7 +23,7 @@ pub(crate) async fn claim(
     let mut transaction = pool.begin().await?;
     let proposed_authority = Uuid::new_v4();
     let incarnation = Uuid::new_v4();
-    let started_at = Utc::now();
+    let started_at = Timestamp::now();
     let data_root = paths.root().to_string_lossy().into_owned();
 
     sqlx::query(

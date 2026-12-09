@@ -1,9 +1,8 @@
 use std::str::FromStr;
 
-use chrono::{DateTime, Utc};
-
 use crate::models::ids::GoalId;
 use crate::models::types::GoalStatus;
+use crate::util::time::Timestamp;
 
 pub(crate) const LIVING_DOCUMENT_PREAMBLE: &str = "> This is a living document. Update any section as you learn more\n\
      > about the user's relationship to this goal.\n";
@@ -25,8 +24,8 @@ pub(crate) struct GoalDoc {
     pub(crate) title: String,
     pub(crate) status: GoalStatus,
     pub(crate) priority: u8,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
     pub(crate) summary: String,
     pub(crate) why_it_matters: String,
     pub(crate) how_working_on_it: String,
@@ -39,7 +38,7 @@ pub(crate) struct GoalDoc {
 
 impl GoalDoc {
     pub(crate) fn new(title: impl Into<String>, summary: impl Into<String>) -> Self {
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self {
             id: GoalId::new(),
             title: title.into(),
@@ -85,16 +84,8 @@ pub(crate) fn to_md(doc: &GoalDoc) -> String {
     let _ = writeln!(out, "**ID**: {}", doc.id);
     let _ = writeln!(out, "**Status**: {}", doc.status.as_str());
     let _ = writeln!(out, "**Priority**: {}", doc.priority);
-    let _ = writeln!(
-        out,
-        "**Created**: {}",
-        doc.created_at.format("%Y-%m-%dT%H:%M:%SZ")
-    );
-    let _ = writeln!(
-        out,
-        "**Updated**: {}",
-        doc.updated_at.format("%Y-%m-%dT%H:%M:%SZ")
-    );
+    let _ = writeln!(out, "**Created**: {}", doc.created_at.seconds());
+    let _ = writeln!(out, "**Updated**: {}", doc.updated_at.seconds());
 
     let canonical = canonical_sections(doc);
     let extras = doc
@@ -132,8 +123,8 @@ pub(crate) fn parse(input: &str) -> Result<GoalDoc, GoalParseError> {
     let mut id: Option<GoalId> = None;
     let mut status = GoalStatus::Active;
     let mut priority: u8 = 2;
-    let mut created_at: Option<DateTime<Utc>> = None;
-    let mut updated_at: Option<DateTime<Utc>> = None;
+    let mut created_at: Option<Timestamp> = None;
+    let mut updated_at: Option<Timestamp> = None;
 
     let mut sections: Vec<(String, String)> = Vec::new();
     let mut current: Option<(String, String)> = None;
@@ -198,7 +189,7 @@ pub(crate) fn parse(input: &str) -> Result<GoalDoc, GoalParseError> {
 
     let id = id.ok_or(GoalParseError::MissingId)?;
     let title = title.ok_or(GoalParseError::MissingTitle)?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let mut doc = GoalDoc {
         id,
         title,
@@ -252,9 +243,9 @@ fn parse_status(value: &str) -> Result<GoalStatus, GoalParseError> {
     }
 }
 
-fn parse_iso_8601(value: &str, field: &'static str) -> Result<DateTime<Utc>, GoalParseError> {
-    DateTime::parse_from_rfc3339(value)
-        .map(|dt| dt.with_timezone(&Utc))
+fn parse_iso_8601(value: &str, field: &'static str) -> Result<Timestamp, GoalParseError> {
+    value
+        .parse::<Timestamp>()
         .map_err(|_| GoalParseError::InvalidTimestamp {
             field,
             value: value.into(),

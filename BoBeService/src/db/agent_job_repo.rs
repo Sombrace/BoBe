@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use jiff::SignedDuration;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use tokio::sync::Notify;
@@ -7,6 +8,7 @@ use uuid::Uuid;
 
 use crate::error::AppError;
 use crate::provider::WorkloadRoute;
+use crate::util::time::Timestamp;
 
 pub(super) const MAX_OUTSTANDING: i64 = 16;
 const MAX_RETAINED: i64 = 500;
@@ -124,10 +126,9 @@ impl AgentJobRepo {
         delivery_id: Uuid,
         seconds: u32,
     ) -> Result<(), AppError> {
-        let due =
-            chrono::Utc::now() + chrono::TimeDelta::seconds(i64::from(seconds.clamp(30, 3600)));
+        let due = Timestamp::now() + SignedDuration::from_secs(i64::from(seconds.clamp(30, 3600)));
         sqlx::query("UPDATE agent_jobs SET delivery_status='pending',delivery_after=?3 WHERE id=?1 AND delivery_id=?2 AND delivery_status IN ('pending','delivering')")
-            .bind(id).bind(delivery_id).bind(due.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)).execute(&self.pool).await?;
+            .bind(id).bind(delivery_id).bind(due.millis()).execute(&self.pool).await?;
         Ok(())
     }
 

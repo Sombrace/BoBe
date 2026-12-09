@@ -1,6 +1,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::util::time::Timestamp;
+
 pub(crate) const HISTORY_RECALL: &str = "bobe_history_recall";
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -21,5 +23,5 @@ pub(crate) struct HistoryMatch {
     pub(crate) role: crate::models::types::TurnRole,
     pub(crate) content: String,
     pub(crate) is_complete: bool,
-    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: Timestamp,
 }

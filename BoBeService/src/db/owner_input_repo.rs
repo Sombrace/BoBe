@@ -1,4 +1,4 @@
-use chrono::{DateTime, SecondsFormat, Utc};
+use jiff::SignedDuration;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -6,6 +6,7 @@ use super::agent_job_repo::{AgentJobRepo, JobInput, TaskBudget};
 use crate::error::AppError;
 use crate::models::ids::{ConversationChannelId, GoalId};
 use crate::provider::WorkloadRoute;
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
@@ -53,8 +54,8 @@ pub(crate) struct AskOwner {
 fn default_expiry() -> u32 {
     86400
 }
-fn timestamp(now: DateTime<Utc>) -> String {
-    now.to_rfc3339_opts(SecondsFormat::Nanos, true)
+fn timestamp(now: Timestamp) -> String {
+    now.nanos()
 }
 fn normalized(text: &str) -> String {
     text.trim()
@@ -136,7 +137,7 @@ impl AgentJobRepo {
         job: Uuid,
     ) -> Result<Option<OwnerInput>, AppError> {
         Ok(sqlx::query_as("SELECT * FROM owner_inputs WHERE job_id=?1 AND status='pending' AND expires_at>?2 ORDER BY rowid DESC LIMIT 1")
-            .bind(job).bind(timestamp(Utc::now())).fetch_optional(&self.pool).await?)
+            .bind(job).bind(timestamp(Timestamp::now())).fetch_optional(&self.pool).await?)
     }
 }
 
@@ -265,7 +266,7 @@ impl AgentJobRepo {
                     .join(", ")
             )
         };
-        let expiry = Utc::now() + chrono::TimeDelta::seconds(i64::from(input.expires_seconds));
+        let expiry = Timestamp::now() + SignedDuration::from_secs(i64::from(input.expires_seconds));
         sqlx::query("INSERT INTO owner_inputs (id,source_key,origin_run_id,job_id,channel_id,goal_id,kind,question,action,prompt,choices_json,definition_json,expires_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)")
             .bind(id).bind(source).bind(origin.run_id).bind(origin.job_id).bind(origin.channel).bind(origin.goal_id)
             .bind(input.kind).bind(&input.question).bind(&input.action).bind(prompt).bind(serde_json::to_string(&input.choices)?)
@@ -327,7 +328,7 @@ impl AgentJobRepo {
         let input = self.owner_input(id).await?;
         if !input.visible_in(channel)
             || input.status != InputStatus::Pending
-            || input.expires_at <= timestamp(Utc::now())
+            || input.expires_at <= timestamp(Timestamp::now())
         {
             return Err(AppError::Conflict(
                 "this question is not pending in this channel".into(),
@@ -346,14 +347,14 @@ impl AgentJobRepo {
         let input = self.owner_input(id).await?;
         if !input.visible_in(channel)
             || input.status != InputStatus::Pending
-            || input.expires_at <= timestamp(Utc::now())
+            || input.expires_at <= timestamp(Timestamp::now())
         {
             return Err(AppError::Conflict(
                 "this question is no longer pending".into(),
             ));
         }
         sqlx::query("INSERT INTO owner_input_presentations (input_id,channel_id,presented_at) VALUES (?1,?2,?3) ON CONFLICT(input_id,channel_id) DO UPDATE SET presented_at=excluded.presented_at")
-            .bind(id).bind(channel).bind(timestamp(Utc::now())).execute(&self.pool).await?;
+            .bind(id).bind(channel).bind(timestamp(Timestamp::now())).execute(&self.pool).await?;
         Ok(())
     }
 
@@ -401,7 +402,7 @@ impl AgentJobRepo {
                 "response identity was reused with a different answer".into(),
             ));
         }
-        if input.status != InputStatus::Pending || input.expires_at <= timestamp(Utc::now()) {
+        if input.status != InputStatus::Pending || input.expires_at <= timestamp(Timestamp::now()) {
             return Err(AppError::Conflict(
                 "owner question is no longer pending".into(),
             ));
@@ -431,7 +432,7 @@ impl AgentJobRepo {
         &self,
         channel: ConversationChannelId,
         text: &str,
-        received_at: DateTime<Utc>,
+        received_at: Timestamp,
     ) -> Result<Option<Uuid>, AppError> {
         let input=sqlx::query_as::<_,OwnerInput>(
             "SELECT i.* FROM owner_inputs i JOIN owner_input_presentations p ON p.input_id=i.id
@@ -440,7 +441,7 @@ impl AgentJobRepo {
              AND p.turn_id=(SELECT t.id FROM conversation_turns t JOIN conversations c ON c.id=t.conversation_id WHERE c.channel_id=?1 ORDER BY t.rowid DESC LIMIT 1)
              AND EXISTS(SELECT 1 FROM conversation_turns t WHERE t.id=p.turn_id AND t.role='assistant' AND t.is_complete=1)
              ORDER BY p.presented_at DESC LIMIT 1",
-        ).bind(channel).bind(timestamp(received_at)).bind(timestamp(received_at-chrono::TimeDelta::minutes(2))).fetch_optional(&self.pool).await?;
+        ).bind(channel).bind(timestamp(received_at)).bind(timestamp(received_at-SignedDuration::from_mins(2))).fetch_optional(&self.pool).await?;
         let Some(input) = input else {
             return Ok(None);
         };
@@ -488,7 +489,7 @@ impl AgentJobRepo {
         sqlx::query(
             "UPDATE owner_inputs SET status='expired' WHERE status='pending' AND expires_at<=?1",
         )
-        .bind(timestamp(Utc::now()))
+        .bind(timestamp(Timestamp::now()))
         .execute(&mut *transaction)
         .await?;
         sqlx::query("UPDATE agent_jobs SET status='cancelled',delivery_status='suppressed' WHERE status='awaiting_input' AND EXISTS(SELECT 1 FROM owner_inputs WHERE job_id=agent_jobs.id AND status IN ('expired','cancelled','declined'))")
@@ -743,9 +744,9 @@ mod tests {
             .ask_owner("question", origin(run, None), question())
             .await
             .unwrap();
-        let received_before_question = Utc::now() - chrono::TimeDelta::seconds(1);
+        let received_before_question = Timestamp::now() - SignedDuration::from_secs(1);
         assert!(
-            repo.bind_presented_input(ConversationChannelId::OWNER, "yes", Utc::now())
+            repo.bind_presented_input(ConversationChannelId::OWNER, "yes", Timestamp::now())
                 .await
                 .unwrap()
                 .is_none()
@@ -759,7 +760,7 @@ mod tests {
         sqlx::query("INSERT INTO conversation_turns (id,conversation_id,role,content,is_complete) VALUES (?1,?2,'assistant',?3,1)")
             .bind(run).bind(conversation).bind(&input.prompt).execute(&pool).await.unwrap();
         assert!(
-            repo.bind_presented_input(ConversationChannelId::OWNER, "yes", Utc::now())
+            repo.bind_presented_input(ConversationChannelId::OWNER, "yes", Timestamp::now())
                 .await
                 .unwrap()
                 .is_none()
@@ -780,7 +781,7 @@ mod tests {
         );
         let other = ConversationChannelId::for_endpoint("other");
         assert!(
-            repo.bind_presented_input(other, "yes", Utc::now())
+            repo.bind_presented_input(other, "yes", Timestamp::now())
                 .await
                 .unwrap()
                 .is_none()
@@ -789,14 +790,14 @@ mod tests {
             repo.bind_presented_input(
                 ConversationChannelId::OWNER,
                 "yes, but change the recipient",
-                Utc::now(),
+                Timestamp::now(),
             )
             .await
             .unwrap()
             .is_none()
         );
         let bound = repo
-            .bind_presented_input(ConversationChannelId::OWNER, "Yes.", Utc::now())
+            .bind_presented_input(ConversationChannelId::OWNER, "Yes.", Timestamp::now())
             .await
             .unwrap()
             .unwrap();

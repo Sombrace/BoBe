@@ -1,10 +1,11 @@
+use sqlx::SqlitePool;
+use tracing::{debug, info, warn};
+
 use crate::error::AppError;
 use crate::models::conversation::{Conversation, ConversationTurn};
 use crate::models::ids::{ConversationChannelId, ConversationId, ConversationTurnId};
 use crate::models::types::{ConversationState, TurnRole};
-use chrono::Utc;
-use sqlx::SqlitePool;
-use tracing::{debug, info, warn};
+use crate::util::time::Timestamp;
 
 pub(crate) struct SqliteConversationRepo {
     pool: SqlitePool,
@@ -24,7 +25,7 @@ impl SqliteConversationRepo {
                 "complete response was not found in this channel".into(),
             ));
         }
-        let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+        let now = Timestamp::now().nanos();
         sqlx::query("INSERT OR IGNORE INTO conversation_presentations (turn_id,channel_id,presented_at) VALUES (?1,?2,?3)")
             .bind(turn).bind(channel).bind(&now).execute(&mut *transaction).await?;
         sqlx::query("UPDATE agent_jobs SET delivery_status='presented' WHERE delivery_id=?1 AND channel_id=?2 AND delivery_status IN ('delivering','committed')")
@@ -198,7 +199,7 @@ impl SqliteConversationRepo {
         id: ConversationId,
         state: ConversationState,
     ) -> Result<Option<Conversation>, AppError> {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let closed_at = if state == ConversationState::Closed {
             Some(now)
         } else {
@@ -275,7 +276,7 @@ impl SqliteConversationRepo {
         .await?;
 
         sqlx::query("UPDATE conversations SET updated_at = ?1 WHERE id = ?2")
-            .bind(Utc::now())
+            .bind(Timestamp::now())
             .bind(turn.conversation_id)
             .execute(&mut *tx)
             .await?;
@@ -299,7 +300,7 @@ impl SqliteConversationRepo {
         is_complete: bool,
     ) -> Result<Option<ConversationTurn>, AppError> {
         let mut tx = self.pool.begin_with("BEGIN IMMEDIATE").await?;
-        let now = Utc::now();
+        let now = Timestamp::now();
 
         let conversation_id: Option<(ConversationId,)> =
             sqlx::query_as("SELECT conversation_id FROM conversation_turns WHERE id = ?1")
@@ -378,8 +379,8 @@ impl SqliteConversationRepo {
     pub(crate) async fn last_user_turn_at(
         &self,
         conversation_id: ConversationId,
-    ) -> Result<Option<chrono::DateTime<Utc>>, AppError> {
-        let row: Option<(Option<chrono::DateTime<Utc>>,)> = sqlx::query_as(
+    ) -> Result<Option<Timestamp>, AppError> {
+        let row: Option<(Option<Timestamp>,)> = sqlx::query_as(
             "SELECT MAX(created_at) FROM conversation_turns WHERE conversation_id = ?1 AND role = ?2",
         )
         .bind(conversation_id)
@@ -389,10 +390,8 @@ impl SqliteConversationRepo {
         Ok(row.and_then(|(ts,)| ts))
     }
 
-    pub(crate) async fn latest_user_turn_at(
-        &self,
-    ) -> Result<Option<chrono::DateTime<Utc>>, AppError> {
-        let row: Option<(Option<chrono::DateTime<Utc>>,)> =
+    pub(crate) async fn latest_user_turn_at(&self) -> Result<Option<Timestamp>, AppError> {
+        let row: Option<(Option<Timestamp>,)> =
             sqlx::query_as("SELECT MAX(created_at) FROM conversation_turns WHERE role = ?1")
                 .bind(TurnRole::User.as_str())
                 .fetch_optional(&self.pool)
@@ -517,6 +516,8 @@ mod tests {
                 .contains("ix_conversation_turns_conversation_role_created_at")
         }));
     }
+    use jiff::SignedDuration;
+
     use crate::db::test_helpers::in_memory_pool;
 
     #[tokio::test]
@@ -609,10 +610,10 @@ mod tests {
         let pool = in_memory_pool().await;
         let repo = SqliteConversationRepo::new(pool);
         let conv = repo.save(&Conversation::new_active()).await.expect("save");
-        let base = Utc::now();
+        let base = Timestamp::now();
         for index in 0..5 {
             let mut turn = ConversationTurn::new(conv.id, TurnRole::User, format!("turn-{index}"));
-            turn.created_at = base + chrono::TimeDelta::seconds(index);
+            turn.created_at = base + SignedDuration::from_secs(index);
             turn.updated_at = turn.created_at;
             repo.add_turn(&turn).await.expect("add turn");
         }

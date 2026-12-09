@@ -3,7 +3,6 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use arc_swap::ArcSwap;
-use chrono::Utc;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
@@ -25,6 +24,7 @@ use crate::util::sse::event_queue::EventQueue;
 use crate::util::sse::factories::error_event;
 use crate::util::sse::indicator_guard::IndicatorGuard;
 use crate::util::sse::types::IndicatorType;
+use crate::util::time::Timestamp;
 
 const ACTIVATION_INSTRUCTIONS: &str = "Decide whether BoBe should reach out to the person now. \
      This is the only decision: when you activate, the companion writes a short message about your reason. \
@@ -93,12 +93,11 @@ fn interrupted_stream_guard(
 }
 
 fn inactivity_timeout_elapsed(
-    now: chrono::DateTime<Utc>,
-    last_user_at: chrono::DateTime<Utc>,
+    now: Timestamp,
+    last_user_at: Timestamp,
     timeout_seconds: u64,
 ) -> bool {
-    now.signed_duration_since(last_user_at).num_seconds()
-        >= i64::try_from(timeout_seconds).unwrap_or(i64::MAX)
+    now.duration_since(last_user_at).as_secs() >= i64::try_from(timeout_seconds).unwrap_or(i64::MAX)
 }
 
 pub(crate) async fn activation_is_timely(
@@ -122,7 +121,7 @@ pub(crate) async fn activation_is_timely(
     }
     match conversation.latest_user_turn_at().await {
         Ok(Some(last_user_at)) => inactivity_timeout_elapsed(
-            Utc::now(),
+            Timestamp::now(),
             last_user_at,
             config.conversation.inactivity_timeout_seconds,
         ),
@@ -574,7 +573,11 @@ impl ProactiveGenerator {
     }
 
     async fn record_engagement(&self) {
-        if let Err(e) = self.cooldown_repo.update_last_engagement(Utc::now()).await {
+        if let Err(e) = self
+            .cooldown_repo
+            .update_last_engagement(Timestamp::now())
+            .await
+        {
             warn!(error = %e, "proactive_generator.cooldown_update_failed");
         }
     }
@@ -585,10 +588,12 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration as StdDuration;
 
+    use jiff::SignedDuration;
+
     use super::{inactivity_timeout_elapsed, interrupted_stream_guard};
     use crate::db::{SqliteConversationRepo, test_helpers::in_memory_pool};
     use crate::runtime::conversation_service::ConversationService;
-    use chrono::{TimeDelta, Utc};
+    use crate::util::time::Timestamp;
 
     #[test]
     fn activation_decisions_require_an_explicit_boolean() {
@@ -646,14 +651,12 @@ mod tests {
 
     #[test]
     fn the_evaluator_sees_bounded_goal_facts() {
-        let goals = (0..super::ACTIVATION_GOALS_MAX + 3)
-            .map(|index| {
-                crate::services::goals::goal_md::GoalDoc::new(
-                    format!("Goal {index}"),
-                    "x".repeat(super::GOAL_SUMMARY_MAX_BYTES * 2),
-                )
-            })
-            .collect::<Vec<_>>();
+        let goals = Vec::from_fn(super::ACTIVATION_GOALS_MAX + 3, |index| {
+            crate::services::goals::goal_md::GoalDoc::new(
+                format!("Goal {index}"),
+                "x".repeat(super::GOAL_SUMMARY_MAX_BYTES * 2),
+            )
+        });
         let first = goals[0].id;
         let facts = super::goal_facts(goals);
         assert_eq!(facts.len(), super::ACTIVATION_GOALS_MAX);
@@ -716,7 +719,7 @@ mod tests {
         let admission = crate::runtime::turn_admission::TurnAdmission::new();
         assert!(super::activation_is_timely(&conversation, &cooldown, &config).await);
         cooldown
-            .update_last_engagement(Utc::now())
+            .update_last_engagement(Timestamp::now())
             .await
             .expect("engagement");
         assert!(
@@ -759,30 +762,30 @@ mod tests {
 
     #[test]
     fn inactivity_timeout_blocks_recent_user_response() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert!(!inactivity_timeout_elapsed(
             now,
-            now - TimeDelta::seconds(29),
+            now - SignedDuration::from_secs(29),
             30
         ));
     }
 
     #[test]
     fn inactivity_timeout_allows_at_boundary() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert!(inactivity_timeout_elapsed(
             now,
-            now - TimeDelta::seconds(30),
+            now - SignedDuration::from_secs(30),
             30
         ));
     }
 
     #[test]
     fn inactivity_timeout_blocks_future_user_response() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         assert!(!inactivity_timeout_elapsed(
             now,
-            now + TimeDelta::seconds(1),
+            now + SignedDuration::from_secs(1),
             30
         ));
     }

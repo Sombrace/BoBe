@@ -9,6 +9,7 @@ use crate::error::AppError;
 use crate::models::conversation::{Conversation, ConversationTurn};
 use crate::models::ids::{ConversationChannelId, ConversationId, ConversationTurnId};
 use crate::models::types::{ConversationState, TurnRole};
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Clone)]
 struct StreamingAssistantTurn {
@@ -347,13 +348,11 @@ impl ConversationService {
     pub(crate) async fn last_user_turn_at(
         &self,
         conversation_id: ConversationId,
-    ) -> Result<Option<chrono::DateTime<chrono::Utc>>, AppError> {
+    ) -> Result<Option<Timestamp>, AppError> {
         self.repo.last_user_turn_at(conversation_id).await
     }
 
-    pub(crate) async fn latest_user_turn_at(
-        &self,
-    ) -> Result<Option<chrono::DateTime<chrono::Utc>>, AppError> {
+    pub(crate) async fn latest_user_turn_at(&self) -> Result<Option<Timestamp>, AppError> {
         self.repo.latest_user_turn_at().await
     }
 

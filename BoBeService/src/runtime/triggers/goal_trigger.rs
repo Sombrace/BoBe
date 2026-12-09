@@ -8,6 +8,7 @@ use crate::db::agent_job_repo::{AgentJobRepo, JobInput};
 use crate::db::goal_review_repo::GoalReviewWork;
 use crate::provider::WorkloadRoute;
 use crate::services::goals::goals_service::GoalsService;
+use crate::util::time::Timestamp;
 
 const IDLE_REVIEW_LIMIT: u32 = 3;
 
@@ -37,10 +38,10 @@ impl GoalTrigger {
     }
 
     pub(crate) async fn fire(&self) {
-        self.fire_at(chrono::Utc::now()).await;
+        self.fire_at(Timestamp::now()).await;
     }
 
-    async fn fire_at(&self, now: chrono::DateTime<chrono::Utc>) {
+    async fn fire_at(&self, now: Timestamp) {
         let _personal_data = self.personal_data_lifecycle.read().await;
         let cfg = self.config.load_full();
 
@@ -122,6 +123,8 @@ impl GoalTrigger {
 
 #[cfg(test)]
 mod tests {
+    use jiff::SignedDuration;
+
     use super::*;
     use crate::db::agent_job_repo::JobStatus;
     use crate::services::goals::{file_store::GoalFileStore, goal_md::GoalDoc};
@@ -144,10 +147,10 @@ mod tests {
             Arc::clone(&config),
             Arc::new(tokio::sync::RwLock::new(())),
         );
-        let start = chrono::Utc::now();
+        let start = Timestamp::now();
         for hour in 0..IDLE_REVIEW_LIMIT {
             trigger
-                .fire_at(start + chrono::TimeDelta::hours(i64::from(hour)))
+                .fire_at(start + SignedDuration::from_hours(i64::from(hour)))
                 .await;
             let queued = jobs
                 .list()
@@ -172,7 +175,7 @@ mod tests {
 
         for hour in IDLE_REVIEW_LIMIT..IDLE_REVIEW_LIMIT + 5 {
             trigger
-                .fire_at(start + chrono::TimeDelta::hours(i64::from(hour)))
+                .fire_at(start + SignedDuration::from_hours(i64::from(hour)))
                 .await;
         }
         assert_eq!(jobs.list().await.unwrap().len(), reviewed);
@@ -185,7 +188,9 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        trigger.fire_at(start + chrono::TimeDelta::hours(24)).await;
+        trigger
+            .fire_at(start + SignedDuration::from_hours(24))
+            .await;
         assert_eq!(jobs.list().await.unwrap().len(), reviewed + 1);
         pool.close().await;
         tokio::fs::remove_dir_all(root).await.unwrap();
@@ -212,7 +217,7 @@ mod tests {
             Arc::clone(&config),
             Arc::new(tokio::sync::RwLock::new(())),
         );
-        trigger.fire_at(chrono::Utc::now()).await;
+        trigger.fire_at(Timestamp::now()).await;
         let job = jobs.list().await.unwrap().remove(0);
         assert_eq!(
             job.title,
@@ -272,7 +277,7 @@ mod tests {
             .await
             .unwrap();
         trigger
-            .fire_at(chrono::Utc::now() + chrono::TimeDelta::hours(1))
+            .fire_at(Timestamp::now() + SignedDuration::from_hours(1))
             .await;
         assert_eq!(jobs.get(queued[0].id).await.unwrap().attempt, 2);
         jobs.cancel(queued[0].id).await.unwrap();

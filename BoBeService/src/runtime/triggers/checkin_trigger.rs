@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use chrono::{DateTime, Utc};
 use tracing::{debug, info, warn};
 
 use crate::config::Config;
@@ -11,6 +10,7 @@ use crate::runtime::proactive_generator::ProactiveGenerator;
 use crate::runtime::state::Decision;
 use crate::runtime::triggers::checkin_scheduler::CheckinScheduler;
 use crate::runtime::turn_admission::TurnSource;
+use crate::util::time::Timestamp;
 
 pub(crate) struct CheckinTrigger {
     scheduler: CheckinScheduler,
@@ -82,7 +82,7 @@ impl CheckinTrigger {
             Ok(None) => {}
             Ok(Some(cooldown)) => {
                 debug!(
-                    remaining_s = cooldown.remaining.num_seconds(),
+                    remaining_s = cooldown.remaining.as_secs(),
                     cooldown_type = %cooldown.cooldown_type,
                     "checkin_trigger.cooldown_skipped"
                 );
@@ -107,7 +107,7 @@ impl CheckinTrigger {
         decision
     }
 
-    pub(crate) fn get_next_checkin_time(&mut self) -> Option<DateTime<Utc>> {
+    pub(crate) fn get_next_checkin_time(&mut self) -> Option<Timestamp> {
         self.scheduler.get_next_checkin_time()
     }
 }

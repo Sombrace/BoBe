@@ -1,9 +1,10 @@
 use std::fmt;
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sqlx::Sqlite;
+
+use crate::util::time::Timestamp;
 
 pub(crate) struct ShippedDefault {
     pub(crate) name: &'static str,
@@ -40,13 +41,13 @@ pub(crate) struct Document<K: DocumentKind> {
     pub(crate) content: String,
     pub(crate) enabled: bool,
     pub(crate) is_default: bool,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
 }
 
 impl<K: DocumentKind> Document<K> {
     pub(crate) fn new(name: String, content: String, enabled: bool, is_default: bool) -> Self {
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self {
             id: K::new_id(),
             name,

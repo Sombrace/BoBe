@@ -12,4 +12,5 @@ pub(crate) mod sse;
 pub(crate) mod sync;
 pub(crate) mod terminal;
 pub(crate) mod text;
+pub(crate) mod time;
 pub(crate) mod tls;

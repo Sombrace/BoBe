@@ -1,8 +1,8 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 
 use crate::error::AppError;
+use crate::util::time::Timestamp;
 
 #[derive(Clone, Debug, FromRow, Serialize)]
 pub(crate) struct EndpointRecord {
@@ -15,9 +15,9 @@ pub(crate) struct EndpointRecord {
     pub(crate) protocol_max: i64,
     pub(crate) capabilities_json: String,
     pub(crate) observed_capabilities_json: String,
-    pub(crate) revoked_at: Option<DateTime<Utc>>,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) revoked_at: Option<Timestamp>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
 }
 
 #[derive(Clone, Debug, Deserialize)]
