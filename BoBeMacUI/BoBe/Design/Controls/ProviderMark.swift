@@ -25,10 +25,10 @@ struct ProviderMark: View {
             RoundedRectangle(cornerRadius: self.size * 0.3, style: .continuous)
                 .fill(self.theme.colors.surface)
         )
-        .overlay(
+        .overlay {
             RoundedRectangle(cornerRadius: self.size * 0.3, style: .continuous)
                 .stroke(self.theme.colors.border.opacity(0.6), lineWidth: 0.5)
-        )
+        }
         .accessibilityHidden(true)
     }
 

@@ -223,7 +223,7 @@ struct AgentWorkSection: View {
             : status == .failed ? self.theme.colors.error : self.theme.colors.textMuted)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(self.theme.colors.border.opacity(0.25)))
+        .background(self.theme.colors.border.opacity(0.25), in: Capsule())
     }
 
     private func toolDescription(_ tool: AgentToolWire) -> String {

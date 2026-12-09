@@ -456,7 +456,7 @@ struct CollapsibleSection<Content: View>: View {
                                     .foregroundStyle(self.theme.colors.primary)
                                     .padding(.horizontal, 7)
                                     .frame(height: 18)
-                                    .background(Capsule(style: .circular).fill(self.theme.accentSoft))
+                                    .background(self.theme.accentSoft, in: Capsule(style: .circular))
                             }
                         }
                         if let description {

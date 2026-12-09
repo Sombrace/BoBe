@@ -305,13 +305,13 @@ private struct PhysicalBodyThemeCard: View {
                     .fill(self.theme.colors.surface)
                     .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
             )
-            .overlay(
+            .overlay {
                 RoundedRectangle(cornerRadius: 12)
                     .stroke(
                         self.isSelected ? self.theme.colors.primary : self.theme.colors.border,
                         lineWidth: self.isSelected ? 2 : 1
                     )
-            )
+            }
         }
         .buttonStyle(.plain)
         .disabled(self.isDisabled)

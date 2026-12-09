@@ -10,7 +10,7 @@ struct StopButton: View {
                 .font(.system(size: 8, weight: .bold))
                 .foregroundStyle(self.theme.colors.surface)
                 .frame(width: 22, height: 22)
-                .background(Circle().fill(self.theme.colors.text))
+                .background(self.theme.colors.text, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(BobePressStyle(scale: 0.88))

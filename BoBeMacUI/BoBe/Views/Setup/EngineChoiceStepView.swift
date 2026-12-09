@@ -67,7 +67,7 @@ struct EngineChoiceStepView: View {
             .foregroundStyle(self.theme.colors.primary)
             .padding(.horizontal, 8)
             .frame(minHeight: 20)
-            .background(Capsule(style: .circular).fill(self.theme.accentSoft))
+            .background(self.theme.accentSoft, in: Capsule(style: .circular))
             .padding(.top, 3)
     }
 }
