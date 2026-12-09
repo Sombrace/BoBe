@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import OSLog
 
 extension BobeStore {
     func synchronizeCaptureStartup() {

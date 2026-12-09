@@ -10,11 +10,14 @@ import { assertActive, onAbort, rejections, type Redactor } from "./errors.ts";
 import { isRecord, type Json, type McpConfig } from "./protocol.ts";
 import { OwnedMcpTransport, environment, type ProcessClient } from "./process.ts";
 
+const STATELESS_REVISION = "2026-07-28";
+
 interface ServerStatus {
   name: string;
   connected: boolean;
   status: "starting" | "connecting" | "connected" | "disconnected" | "failed" | "closed";
   error: string | null;
+  rejection: string | null;
   tools: { name: string; description: string }[];
 }
 
@@ -24,6 +27,8 @@ class ObservedTransport implements McpTransport {
   private readonly state: ServerStatus;
   private readonly redactor: Redactor;
   private readonly changed: () => void;
+  private negotiation: "none" | "discovering" | "restarting" = "none";
+  private stopping = false;
 
   constructor(transport: McpTransport, state: ServerStatus, redactor: Redactor, changed: () => void) {
     this.transport = transport;
@@ -31,11 +36,24 @@ class ObservedTransport implements McpTransport {
     this.redactor = redactor;
     this.changed = changed;
     transport.onMessage(message => this.observe(message));
-    transport.onError(error => this.update({ connected: false, status: "failed", error: redactor.message(error) }));
-    transport.onClose(() => this.update({
-      connected: false,
-      ...(state.status !== "failed" && state.status !== "closed" ? { status: "disconnected" } : {}),
-    }));
+    transport.onError(error => {
+      if (this.connectionLost()) return;
+      this.update({ connected: false, status: "failed", error: redactor.message(error) });
+    });
+    transport.onClose(() => {
+      if (this.connectionLost()) return;
+      this.update({
+        connected: false,
+        ...(state.status !== "failed" && state.status !== "closed" ? { status: "disconnected" } : {}),
+      });
+    });
+  }
+
+  private connectionLost(): boolean {
+    if (this.negotiation === "none" || this.stopping) return false;
+    this.negotiation = "restarting";
+    this.update({ connected: false });
+    return true;
   }
 
   private update(change: Partial<ServerStatus>): void {
@@ -74,15 +92,28 @@ class ObservedTransport implements McpTransport {
     const pending = this.pending.get(message.id);
     const method = pending?.method;
     this.pending.delete(message.id);
-    if (method !== "initialize" && method !== "tools/list") return;
+    if (method !== "initialize" && method !== "server/discover" && method !== "tools/list") return;
     if ("error" in message) {
-      this.update({ status: "failed", connected: false, error: this.redactor.message(new Error(message.error.message)) });
+      const error = this.redactor.message(new Error(message.error.message));
+      if (method === "initialize") {
+        this.negotiation = "discovering";
+        this.update({ rejection: error });
+      } else if (method === "server/discover" && this.negotiation === "discovering") {
+        this.negotiation = "restarting";
+      } else {
+        this.update({ status: "failed", connected: false, error: this.state.rejection ?? error });
+      }
       return;
     }
-    if (method === "initialize") {
+    if (method === "initialize" || method === "server/discover") {
       const result = message.result;
+      if (method === "initialize" && isRecord(result) && result.protocolVersion === STATELESS_REVISION) {
+        this.negotiation = "discovering";
+        return;
+      }
+      this.negotiation = "none";
       if (isRecord(result) && isRecord(result.capabilities) && !("tools" in result.capabilities)) {
-        this.update({ status: "connected", connected: true, error: null });
+        this.update({ status: "connected", connected: true, error: null, rejection: null });
       }
       return;
     }
@@ -104,12 +135,22 @@ class ObservedTransport implements McpTransport {
       connected: !more,
       status: more ? "connecting" : "connected",
       error: null,
+      rejection: null,
     });
   }
 
   async close(): Promise<void> {
-    this.update({ status: "closed", connected: false });
+    if (this.stopping || this.negotiation === "none") {
+      this.update({ status: "closed", connected: false });
+    } else if (this.negotiation === "discovering") {
+      this.update({ status: "failed", connected: false, error: this.state.rejection });
+    }
     await this.transport.close();
+  }
+
+  async stop(): Promise<void> {
+    this.stopping = true;
+    await this.close();
   }
 
   hasActiveRequest(): boolean {
@@ -162,7 +203,7 @@ export class McpResources {
       for (const [key, value] of Object.entries(server.env)) {
         if (/SECRET|TOKEN|PASSWORD|API_KEY$/i.test(key)) this.redactor.add(value);
       }
-      this.states.set(name, { name, connected: false, status: "starting", error: null, tools: [] });
+      this.states.set(name, { name, connected: false, status: "starting", error: null, rejection: null, tools: [] });
     }
     this.changed();
   }
@@ -230,7 +271,7 @@ export class McpResources {
     const active = this.transports.values().filter(transport => transport.hasActiveRequest()).toArray();
     if (active.length === 0) return;
     this.restartRequired = true;
-    const failures = rejections(await Promise.allSettled(active.map(transport => transport.close())));
+    const failures = rejections(await Promise.allSettled(active.map(transport => transport.stop())));
     if (failures.length) throw new AggregateError(failures, "MCP cancellation failed");
   }
 
@@ -269,7 +310,10 @@ export class McpResources {
       assertActive(signal);
       const failed = this.states.values().find(state => ["failed", "closed", "disconnected"].includes(state.status));
       if (failed) throw new Error(`MCP server ${failed.name}: ${failed.error ?? failed.status}`);
-      if (deadline.aborted) throw new Error("MCP startup timed out");
+      if (deadline.aborted) {
+        const rejected = this.states.values().find(state => !state.connected && state.rejection !== null);
+        throw new Error(rejected ? `MCP startup timed out: ${rejected.name}: ${rejected.rejection}` : "MCP startup timed out");
+      }
       const aborted = Promise.withResolvers<void>();
       using _abort = onAbort(wake, aborted.resolve);
       await Promise.race([this.changes.promise, aborted.promise]);
@@ -277,7 +321,7 @@ export class McpResources {
   }
 
   async close(): Promise<void> {
-    const failures = rejections(await Promise.allSettled(Array.from(this.transports, transport => transport.close())));
+    const failures = rejections(await Promise.allSettled(Array.from(this.transports, transport => transport.stop())));
     if (failures.length) throw new AggregateError(failures, "MCP shutdown failed");
     this.transports.clear();
   }

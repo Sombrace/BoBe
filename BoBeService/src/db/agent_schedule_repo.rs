@@ -1,4 +1,4 @@
-use chrono::{DateTime, SecondsFormat, Utc};
+use jiff::SignedDuration;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -6,6 +6,7 @@ use super::agent_job_repo::{AgentJob, AgentJobRepo, JobInput, TaskBudget};
 use crate::error::AppError;
 use crate::models::ids::{ConversationChannelId, GoalId};
 use crate::provider::WorkloadRoute;
+use crate::util::time::Timestamp;
 
 const MAX_ENABLED: i64 = 64;
 
@@ -38,33 +39,33 @@ pub(crate) struct ScheduleInput {
     pub(crate) task: String,
     #[serde(default)]
     pub(crate) context: String,
-    pub(crate) at: DateTime<Utc>,
+    pub(crate) at: Timestamp,
     pub(crate) every_seconds: Option<u32>,
     pub(crate) goal_id: Option<GoalId>,
     #[serde(default)]
     pub(crate) budget: TaskBudget,
 }
 
-fn timestamp(time: DateTime<Utc>) -> String {
-    time.to_rfc3339_opts(SecondsFormat::Millis, true)
+fn timestamp(time: Timestamp) -> String {
+    time.millis()
 }
 
 pub(super) fn next_due(
-    due: DateTime<Utc>,
+    due: Timestamp,
     interval: u32,
-    now: DateTime<Utc>,
-) -> Result<DateTime<Utc>, AppError> {
+    now: Timestamp,
+) -> Result<Timestamp, AppError> {
     if interval == 0 {
         return Err(AppError::Validation(
             "schedule interval must be positive".into(),
         ));
     }
-    let skipped = now.signed_duration_since(due).num_seconds().max(0) / i64::from(interval);
+    let skipped = now.duration_since(due).as_secs().max(0) / i64::from(interval);
     skipped
         .checked_add(1)
         .and_then(|intervals| intervals.checked_mul(i64::from(interval)))
-        .and_then(chrono::TimeDelta::try_seconds)
-        .and_then(|delay| due.checked_add_signed(delay))
+        .map(SignedDuration::from_secs)
+        .and_then(|delay| due.checked_add(delay))
         .ok_or_else(|| AppError::Validation("schedule time is out of range".into()))
 }
 
@@ -155,7 +156,7 @@ impl AgentJobRepo {
 
     pub(crate) async fn due_schedules(
         &self,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<Vec<AgentSchedule>, AppError> {
         Ok(sqlx::query_as("SELECT * FROM agent_schedules WHERE enabled=1 AND next_run_at<=?1 ORDER BY next_run_at,id LIMIT 64")
             .bind(timestamp(now)).fetch_all(&self.pool).await?)
@@ -201,7 +202,7 @@ impl AgentJobRepo {
         &self,
         id: Uuid,
         generation: i64,
-        at: DateTime<Utc>,
+        at: Timestamp,
     ) -> Result<AgentSchedule, AppError> {
         let changed = sqlx::query("UPDATE agent_schedules SET next_run_at=?3,generation=generation+1,last_error=NULL,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?1 AND generation=?2")
             .bind(id).bind(generation).bind(timestamp(at)).execute(&self.pool).await?.rows_affected();
@@ -250,7 +251,7 @@ impl AgentJobRepo {
     pub(crate) async fn enqueue_schedule(
         &self,
         id: Uuid,
-        now: DateTime<Utc>,
+        now: Timestamp,
         route: &WorkloadRoute,
     ) -> Result<Option<AgentJob>, AppError> {
         let _lock = self.mutation.lock().await;
@@ -267,12 +268,9 @@ impl AgentJobRepo {
         };
         let active: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM agent_jobs WHERE schedule_id=?1 AND status IN ('queued','running','cancel_requested','awaiting_input'))")
             .bind(id).fetch_one(&mut *transaction).await?;
-        let due = schedule
-            .next_run_at
-            .parse::<DateTime<Utc>>()
-            .map_err(|error| {
-                AppError::Internal(format!("invalid retained schedule time: {error}"))
-            })?;
+        let due = schedule.next_run_at.parse::<Timestamp>().map_err(|error| {
+            AppError::Internal(format!("invalid retained schedule time: {error}"))
+        })?;
         if active {
             if let Some(interval) = schedule.every_seconds {
                 sqlx::query("UPDATE agent_schedules SET next_run_at=?2 WHERE id=?1")
@@ -319,7 +317,7 @@ impl AgentJobRepo {
 mod tests {
     use super::*;
 
-    fn input(at: DateTime<Utc>, interval: Option<u32>) -> ScheduleInput {
+    fn input(at: Timestamp, interval: Option<u32>) -> ScheduleInput {
         ScheduleInput {
             title: "Future work".into(),
             task: "Inspect the workspace".into(),
@@ -343,8 +341,8 @@ mod tests {
     async fn restart_coalesces_missed_intervals_and_once_jobs_are_not_replayed() {
         let pool = crate::db::test_helpers::in_memory_pool().await;
         let repo = AgentJobRepo::new(pool.clone());
-        let due = "2026-01-01T10:00:00Z".parse::<DateTime<Utc>>().unwrap();
-        let later = due + chrono::TimeDelta::hours(10);
+        let due = "2026-01-01T10:00:00Z".parse::<Timestamp>().unwrap();
+        let later = due + SignedDuration::from_hours(10);
         for interval in [None, Some(60)] {
             let schedule = repo
                 .create_schedule(
@@ -387,8 +385,7 @@ mod tests {
             if interval.is_some() {
                 assert_eq!(
                     retained.next_run_at,
-                    (later + chrono::TimeDelta::minutes(1))
-                        .to_rfc3339_opts(SecondsFormat::Millis, true)
+                    (later + SignedDuration::from_mins(1)).millis()
                 );
             }
         }
@@ -400,7 +397,7 @@ mod tests {
     async fn failed_enqueue_does_not_advance_the_clock_and_removed_intents_do_not_reappear() {
         let pool = crate::db::test_helpers::in_memory_pool().await;
         let repo = AgentJobRepo::new(pool.clone());
-        let now = Utc::now();
+        let now = Timestamp::now();
         let schedule = repo
             .create_schedule("once", input(now, None), ConversationChannelId::OWNER)
             .await

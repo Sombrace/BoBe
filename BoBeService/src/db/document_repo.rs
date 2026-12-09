@@ -1,12 +1,12 @@
 use std::marker::PhantomData;
 
-use chrono::Utc;
 use sqlx::AssertSqlSafe;
 use sqlx::sqlite::{SqliteConnection, SqliteExecutor, SqlitePool};
 use tracing::info;
 
 use crate::error::AppError;
 use crate::models::document::{Document, DocumentKind};
+use crate::util::time::Timestamp;
 
 pub(crate) struct SqliteDocumentRepo<K> {
     pool: SqlitePool,
@@ -199,7 +199,7 @@ async fn update<'c, K: DocumentKind>(
     .bind(id)
     .bind(content)
     .bind(enabled)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .fetch_one(executor)
     .await
 }
@@ -219,7 +219,7 @@ async fn fork_shipped_default<K: DocumentKind>(
     .bind(&owner_name)
     .bind(content)
     .bind(enabled)
-    .bind(Utc::now())
+    .bind(Timestamp::now())
     .fetch_one(&mut *connection)
     .await?;
     let restored = Document::<K>::new(shipped.name, shipped.content, false, true);

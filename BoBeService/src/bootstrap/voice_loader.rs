@@ -83,7 +83,7 @@ fn load_tts(models_root: &Path) -> Option<Arc<dyn TtsEngine>> {
     }
     match crate::speech::providers::pocket::PocketTts::load(&dir) {
         Ok(engine) => {
-            info!(path = %dir.display(), engine = "pocket_tts", language = "en", "voice.tts_loaded");
+            info!(path = %dir.display(), engine = "phonon", language = "en", "voice.tts_loaded");
             Some(Arc::new(engine))
         }
         Err(error) => {

@@ -99,7 +99,7 @@ private struct OwnerQuestionRow: View {
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(self.theme.onAccent)
                             .frame(width: 32, height: 32)
-                            .background(Circle().fill(self.theme.colors.primary))
+                            .background(self.theme.colors.primary, in: Circle())
                     }
                     .buttonStyle(BobePressStyle(scale: 0.9))
                     .accessibilityLabel(L10n.tr("overlay.owner_input.send"))

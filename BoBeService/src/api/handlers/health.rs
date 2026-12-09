@@ -1,14 +1,16 @@
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use serde::Serialize;
-use std::sync::Arc;
 
 use crate::api::readiness::Readiness;
 use crate::app_state::AppState;
 use crate::db::runtime_authority_repo::RuntimeIdentity;
 use crate::runtime::session::RuntimeStatus;
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Serialize)]
 pub(crate) struct HealthResponse {
@@ -54,7 +56,7 @@ pub(crate) struct ReadinessResponse {
     runtime_incarnation_id: uuid::Uuid,
     daemon_version: &'static str,
     schema_version: i64,
-    started_at: chrono::DateTime<chrono::Utc>,
+    started_at: Timestamp,
 }
 
 impl ReadinessResponse {

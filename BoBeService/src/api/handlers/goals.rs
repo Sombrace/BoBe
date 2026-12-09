@@ -3,7 +3,6 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::app_state::AppState;
@@ -12,6 +11,7 @@ use crate::models::ids::GoalId;
 use crate::models::types::GoalStatus;
 use crate::services::goals::goal_md::GoalDoc;
 use crate::services::goals::goals_service::GoalPatch;
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Serialize)]
 pub(crate) struct GoalResponse {
@@ -26,8 +26,8 @@ pub(crate) struct GoalResponse {
     pub(crate) attitude_feelings: String,
     pub(crate) open_questions: String,
     pub(crate) notes: String,
-    pub(crate) created_at: DateTime<Utc>,
-    pub(crate) updated_at: DateTime<Utc>,
+    pub(crate) created_at: Timestamp,
+    pub(crate) updated_at: Timestamp,
 }
 
 impl From<&GoalDoc> for GoalResponse {

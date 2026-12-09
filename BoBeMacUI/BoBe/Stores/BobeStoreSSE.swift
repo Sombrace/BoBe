@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 enum CanonicalConversationReload: Equatable {
     case applied

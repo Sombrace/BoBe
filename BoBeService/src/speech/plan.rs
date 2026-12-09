@@ -198,7 +198,7 @@ impl SpeechPlan {
             && !crate::speech::providers::pocket::VOICES.contains(&daemon_voice)
         {
             return Err(SpeechPlanError::InvalidOffer(format!(
-                "Unknown Pocket TTS voice: {daemon_voice}"
+                "Unknown daemon voice: {daemon_voice}"
             )));
         }
         let plan = Self {

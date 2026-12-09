@@ -19,7 +19,7 @@ nonisolated enum L10n {
         return Locale(identifier: localeId ?? Bundle.appResources.preferredLocalizations.first ?? "en")
     }
 
-    static func tr(_ key: String, _ args: CVarArg...) -> String {
+    static func tr(_ key: String, _ args: any CVarArg...) -> String {
         let bundle = selectedCatalog.withLock { $0?.bundle } ?? Bundle.appResources
         var format = NSLocalizedString(
             key,

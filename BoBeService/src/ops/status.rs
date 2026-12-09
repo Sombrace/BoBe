@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::readiness::ReadinessStatus;
 use crate::config::Config;
 use crate::ops::exit::ExitCode;
+use crate::util::time::Timestamp;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReadinessLevel {
@@ -352,7 +353,7 @@ pub(crate) struct ReadinessView {
     pub(crate) daemon_version: String,
     pub(crate) schema_version: i64,
     pub(crate) initialization_state: crate::db::runtime_initialization_repo::InitializationState,
-    pub(crate) started_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) started_at: Timestamp,
     #[serde(default)]
     pub(crate) blocking_reasons: Vec<String>,
 }
@@ -569,7 +570,7 @@ mod tests {
             runtime_incarnation_id: uuid::Uuid::new_v4(),
             daemon_version: "1.2.3",
             schema_version: 1,
-            started_at: chrono::Utc::now(),
+            started_at: Timestamp::now(),
         };
         let body = serde_json::to_value(crate::api::handlers::health::ReadinessResponse::new(
             crate::api::readiness::Readiness::evaluate(true, InitializationState::ProviderRequired),

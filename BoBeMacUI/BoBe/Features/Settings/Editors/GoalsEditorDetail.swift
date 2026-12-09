@@ -129,7 +129,7 @@ extension GoalsEditor {
                 .font(.system(size: 11, weight: .medium))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(self.theme.colors.border.opacity(0.4)))
+                .background(self.theme.colors.border.opacity(0.4), in: Capsule())
 
             if self.editorState.isDirty {
                 Text(L10n.tr("settings.editor.badge.unsaved"))
@@ -137,7 +137,7 @@ extension GoalsEditor {
                     .foregroundStyle(self.theme.colors.tertiary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(self.theme.colors.tertiary.opacity(0.15)))
+                    .background(self.theme.colors.tertiary.opacity(0.15), in: Capsule())
             }
 
             Text(Self.priorityLabel(self.draft.priority))
@@ -145,14 +145,14 @@ extension GoalsEditor {
                 .foregroundStyle(self.priorityColor(self.draft.priority))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(self.priorityColor(self.draft.priority).opacity(0.15)))
+                .background(self.priorityColor(self.draft.priority).opacity(0.15), in: Capsule())
 
             Text(Self.statusLabel(self.draft.status).uppercased())
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(self.statusColor(self.draft.status))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(self.statusColor(self.draft.status).opacity(0.15)))
+                .background(self.statusColor(self.draft.status).opacity(0.15), in: Capsule())
 
             Spacer()
 

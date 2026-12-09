@@ -8,9 +8,9 @@ CACHE_DIR="$TOOLS_DIR/cache"
 MODE="${1:-install}"
 
 CARGO_ABOUT_VERSION="0.9.3"
-CARGO_DENY_VERSION="0.22.0"
+CARGO_DENY_VERSION="0.22.3"
 SWIFTLINT_VERSION="0.65.1"
-XCODEGEN_VERSION="2.48.0"
+XCODEGEN_VERSION="2.49.0"
 
 tool_matches() {
     local binary="$1"
@@ -98,11 +98,11 @@ command -v unzip >/dev/null
 mkdir -p "$BIN_DIR" "$CACHE_DIR"
 
 if ! tool_matches "$BIN_DIR/cargo-about" "cargo-about $CARGO_ABOUT_VERSION" --version; then
-    cargo install --locked --force --root "$TOOLS_DIR" --features cli \
+    cargo install --force --root "$TOOLS_DIR" --features cli \
         cargo-about --version "$CARGO_ABOUT_VERSION"
 fi
 if ! tool_matches "$BIN_DIR/cargo-deny" "cargo-deny $CARGO_DENY_VERSION" --version; then
-    cargo install --locked --force --root "$TOOLS_DIR" \
+    cargo install --force --root "$TOOLS_DIR" \
         cargo-deny --version "$CARGO_DENY_VERSION"
 fi
 if on_macos && ! tool_matches "$BIN_DIR/swiftlint" "$SWIFTLINT_VERSION" version; then
@@ -116,7 +116,7 @@ if on_macos && ! tool_matches "$BIN_DIR/xcodegen" "Version: $XCODEGEN_VERSION" -
     archive="$(verified_archive \
         xcodegen "$XCODEGEN_VERSION" \
         "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
-        620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892)"
+        ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53)"
     temp="$(mktemp -d "$TOOLS_DIR/xcodegen.XXXXXX")"
     unzip -q "$archive" -d "$temp"
     rm -rf "$TOOLS_DIR/share/xcodegen"

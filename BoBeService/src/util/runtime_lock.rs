@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
+use crate::util::time::Timestamp;
 
 #[derive(Debug)]
 pub(crate) struct RuntimeLocks {
@@ -102,7 +103,7 @@ impl RuntimeLock {
 
         let holder = HolderInfo {
             pid: std::process::id(),
-            started_at: chrono::Utc::now().to_rfc3339(),
+            started_at: Timestamp::now().with_utc_offset(),
             daemon_version: env!("CARGO_PKG_VERSION").to_owned(),
             kind: kind.to_owned(),
         };

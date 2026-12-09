@@ -12,7 +12,7 @@ nonisolated enum EventType: String, Codable, Sendable {
     case bodyRequest = "body_request"
     case unknown
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = EventType(rawValue: raw) ?? .unknown
     }
@@ -52,7 +52,7 @@ nonisolated enum IndicatorType: String, Codable, Sendable, Equatable {
     case streaming = "STREAMING"
     case unknown
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = IndicatorType(rawValue: raw) ?? .unknown
     }
@@ -131,7 +131,7 @@ nonisolated struct ConversationChangedPayload: Codable, Sendable {
 nonisolated struct AnyCodablePayload: Codable, Sendable {
     let data: Data
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let dict = try? container.decode([String: AnyCodableValue].self) {
             self.data = try JSONEncoder().encode(dict)
@@ -140,7 +140,7 @@ nonisolated struct AnyCodablePayload: Codable, Sendable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(self.data)
     }
@@ -159,7 +159,7 @@ nonisolated enum AnyCodableValue: Codable, Sendable {
     case array([AnyCodableValue])
     case dictionary([String: AnyCodableValue])
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let v = try? container.decode(Bool.self) {
             self = .bool(v)
@@ -185,7 +185,7 @@ nonisolated enum AnyCodableValue: Codable, Sendable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case let .string(v): try container.encode(v)

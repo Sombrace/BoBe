@@ -260,6 +260,8 @@ tar -xzf "$WORK/sigrok-cli.tar.gz" -C "$SRC"
     cd pkgconf
     "$SRC/pkgconf-$PKGCONF_VERSION/configure" \
         --prefix="$PREFIX" \
+        --with-system-includedir=/usr/include \
+        --with-system-libdir=/usr/lib \
         --disable-static \
         --enable-shared
     make -j"$(sysctl -n hw.logicalcpu)"

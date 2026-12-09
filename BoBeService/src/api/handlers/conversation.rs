@@ -9,6 +9,7 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::models::ids::{ConversationId, ConversationTurnId};
 use crate::models::types::TurnRole;
+use crate::util::time::Timestamp;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct ConversationMessageRequest {
@@ -32,7 +33,7 @@ pub(crate) struct ConversationTurnResponse {
     pub(crate) role: TurnRole,
     pub(crate) content: String,
     pub(crate) is_complete: bool,
-    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: Timestamp,
 }
 
 impl From<crate::models::conversation::ConversationTurn> for ConversationTurnResponse {

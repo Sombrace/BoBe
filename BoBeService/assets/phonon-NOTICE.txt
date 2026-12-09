@@ -1,0 +1,25 @@
+Phonon English voice pack for BoBe
+
+Model: phonon-31m-en by Gradium, Q8 GGUF weights, tokenizer and configuration,
+licensed under the Apache License 2.0 (LICENSE in this folder).
+https://huggingface.co/gradium/phonon-31m-en
+Revision 0a1604157a6c659480e779361a61f809451d0d49.
+Phonon builds on Pocket TTS and the Mimi codec, developed by Kyutai.
+
+Voices: gradium/phonon-voices, Apache License 2.0.
+https://huggingface.co/gradium/phonon-voices
+Revision 0ee17205f254b5abc43b266c8a0f215565c352f7.
+- alba: Harper (en-us, 4SZHfMpw-p46Ywgs)
+- azelma: Imogen (en-gb, gDT1nz7Ie36ZhL-C)
+- eponine: Hadley (en-us, bXwrkHhURL1VFJdG)
+- fantine: Maeve (en-gb, 6PWnV0Nq4wu7RVBT)
+- javert: Edwin (en-gb, zUCxzrOrugTSis03)
+- marius: Hugh (en-gb, YyKcxPG7iIgS3jsK)
+
+BoBe pins the SHA-256 of every downloaded file. Gradium asks that Phonon not be
+used to impersonate a real person, to deceive listeners about who is speaking,
+or to clone a voice without the speaker's consent, and that listeners are told
+when speech is synthetic where that matters to them.
+
+BoBe does not claim endorsement by Gradium or Kyutai. Preserve this notice when
+redistributing the voice pack.

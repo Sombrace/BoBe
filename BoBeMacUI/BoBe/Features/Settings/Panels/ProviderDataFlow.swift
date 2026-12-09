@@ -23,7 +23,7 @@ struct ProviderDataFlow: View {
                     .bobeTextStyle(.settingsBody)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(Capsule().fill(self.theme.colors.border.opacity(0.25)))
+                    .background(self.theme.colors.border.opacity(0.25), in: Capsule())
                     .help(L10n.tr("settings.providers.storage.help"))
             }
             if let snapshot {

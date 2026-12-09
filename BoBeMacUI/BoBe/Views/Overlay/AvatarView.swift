@@ -388,8 +388,8 @@ struct ReachoutPip: View {
             .foregroundStyle(self.theme.onAccent)
             .padding(.horizontal, 5)
             .frame(minWidth: 18, minHeight: 18)
-            .background(Capsule(style: .circular).fill(self.theme.colors.primary))
-            .overlay(Capsule(style: .circular).strokeBorder(self.theme.colors.surface, lineWidth: 1.5))
+            .background(self.theme.colors.primary, in: Capsule(style: .circular))
+            .overlay { Capsule(style: .circular).strokeBorder(self.theme.colors.surface, lineWidth: 1.5) }
             .shadow(color: self.theme.shadowTint.opacity(0.22), radius: 3, x: 0, y: 1.5)
             .accessibilityLabel(L10n.tr("overlay.reachout.waiting_format", self.count))
     }
@@ -442,7 +442,7 @@ struct ToolBadge: View {
                         .font(.system(size: 8.5, weight: .bold, design: .rounded))
                         .foregroundStyle(self.theme.onAccent)
                         .frame(width: 12, height: 12)
-                        .background(Circle().fill(self.theme.colors.primary))
+                        .background(self.theme.colors.primary, in: Circle())
                         .offset(x: 3, y: -3)
                         .transition(.bobePop())
                 }

@@ -109,7 +109,7 @@ impl CaptureTrigger {
             Ok(None) => {}
             Ok(Some(cooldown)) => {
                 debug!(
-                    remaining_s = cooldown.remaining.num_seconds(),
+                    remaining_s = cooldown.remaining.as_secs(),
                     cooldown_type = %cooldown.cooldown_type,
                     "capture_trigger.cooldown_active"
                 );

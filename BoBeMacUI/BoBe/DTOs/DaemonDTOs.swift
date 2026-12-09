@@ -114,7 +114,7 @@ nonisolated extension ProviderLoginPhase: Decodable {
         case password
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let phase = try container.decode(String.self, forKey: .phase)
         switch phase {

@@ -184,7 +184,7 @@ struct ProviderModelPicker: View {
                 if isSelected {
                     Capsule(style: .circular)
                         .fill(self.theme.colors.surface)
-                        .overlay(Capsule(style: .circular).strokeBorder(self.theme.colors.primary.opacity(0.55), lineWidth: 1.5))
+                        .overlay { Capsule(style: .circular).strokeBorder(self.theme.colors.primary.opacity(0.55), lineWidth: 1.5) }
                         .matchedGeometryEffect(id: "model.profile.selection", in: self.profileSelection)
                 } else {
                     Capsule(style: .circular).fill(self.theme.well.opacity(0.6))

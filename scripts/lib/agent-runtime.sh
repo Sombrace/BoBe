@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-BOBE_NODE_VERSION="26.13.1"
-BOBE_PI_VERSION="1.6.0"
+BOBE_NODE_VERSION="26.15.0"
+BOBE_PI_VERSION="1.8.0"
 BOBE_RG_VERSION="16.0.0"
 BOBE_FD_VERSION="10.5.2"
 BOBE_LIBATOMIC_SOURCE="gcc-14"
@@ -27,10 +27,10 @@ bobe_node_platform() {
 
 bobe_node_archive_sha256() {
     case "$1" in
-        darwin-arm64) echo "aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735" ;;
-        darwin-x64) echo "82bb96078a24ca50b9c9a38f2379e6be6d87171fcd400fc14c8934b3bce96e2f" ;;
-        linux-arm64) echo "80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d" ;;
-        linux-x64) echo "518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778" ;;
+        darwin-arm64) echo "6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406" ;;
+        darwin-x64) echo "4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06" ;;
+        linux-arm64) echo "7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67" ;;
+        linux-x64) echo "a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0" ;;
         *) echo "No pinned Node checksum for $1" >&2; return 1 ;;
     esac
 }
@@ -99,14 +99,16 @@ bobe_stage_node() {
 }
 
 bobe_stage_libatomic() {
-    local root="$1" platform="$2" destination="$3" architecture triplet machine package package_sha patchelf patchelf_sha
+    local root="$1" platform="$2" destination="$3" architecture triplet machine archive package package_sha patchelf patchelf_sha
     case "$platform" in
         linux-arm64)
             architecture=arm64 triplet=aarch64-linux-gnu machine=aarch64
+            archive=https://ports.ubuntu.com/ubuntu-ports
             package_sha=fdeab74e7ad8572cf69c7024e8040c7ac851f6e667d35f0d429e7a0352840f73
             patchelf_sha=2281dd071995b449b9ce7c53c71d6d56ec3a280ae1cc66b779442abf624f7c10 ;;
         linux-x64)
             architecture=amd64 triplet=x86_64-linux-gnu machine=x86_64
+            archive=https://archive.ubuntu.com/ubuntu
             package_sha=fe49cbbc7be753528380c724a8eef5f1e31dffa9221f692c5069048d81c7449d
             patchelf_sha=38861b171079e440b25ac86483284f690d0ee7921dba98b0c8fe04a9b0a11667 ;;
         *) echo "No pinned libatomic for $platform" >&2; return 1 ;;
@@ -117,7 +119,9 @@ bobe_stage_libatomic() {
     }
     package="$root/.tools/cache/libatomic/libatomic1_${BOBE_LIBATOMIC_VERSION}_$architecture.deb"
     patchelf="$root/.tools/cache/patchelf/patchelf-$BOBE_PATCHELF_VERSION-$machine.tar.gz"
-    bobe_fetch "https://launchpad.net/ubuntu/+archive/primary/+files/${package##*/}" "$package" "$package_sha" || return
+    bobe_fetch "$archive/pool/main/g/$BOBE_LIBATOMIC_SOURCE/${package##*/}" "$package" "$package_sha" ||
+        bobe_fetch "https://launchpad.net/ubuntu/+archive/primary/+files/${package##*/}" "$package" "$package_sha" ||
+        return
     bobe_fetch "https://github.com/NixOS/patchelf/releases/download/$BOBE_PATCHELF_VERSION/${patchelf##*/}" \
         "$patchelf" "$patchelf_sha" || return
     mkdir -p "$destination/agent/lib" "$destination/.patchelf"

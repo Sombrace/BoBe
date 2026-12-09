@@ -37,9 +37,7 @@ extension OverlayView {
         .coordinateSpace(.named(OverlayCanvas.space))
         .animation(BobeMotion.soft, value: self.presentation)
         .onPreferenceChange(OverlayHitRegionKey.self) { regions in
-            MainActor.assumeIsolated {
-                OverlayWindowManager.shared.setHitRegions(regions)
-            }
+            OverlayWindowManager.shared.setHitRegions(regions)
         }
     }
 

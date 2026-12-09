@@ -7,6 +7,7 @@
 
 use clap::{Args, Subcommand, ValueEnum};
 
+use crate::util::time::Timestamp;
 use crate::{
     config, emit_report, error, http_exit, ops, provider, render_provider_mutation, response_json,
 };
@@ -241,7 +242,7 @@ enum ScheduleCommand {
         title: String,
         task: String,
         #[arg(long)]
-        at: chrono::DateTime<chrono::Utc>,
+        at: Timestamp,
         #[arg(long,value_parser=clap::value_parser!(u32).range(1..=31536000))]
         every_seconds: Option<u32>,
         #[arg(long, default_value = "")]
@@ -267,7 +268,7 @@ enum ScheduleCommand {
     Reschedule {
         id: uuid::Uuid,
         #[arg(long)]
-        at: chrono::DateTime<chrono::Utc>,
+        at: Timestamp,
     },
 }
 

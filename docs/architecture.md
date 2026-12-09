@@ -111,7 +111,7 @@ removes personal data and keeps credentials, installed runtimes and backups.
 ## Voice and bodies
 
 The Mac recognizes speech locally; the daemon owns the turn and synthesizes
-with Pocket TTS, streamed as Opus over `bobe.voice.v2` ([speech](speech.md)).
+with Phonon, streamed as Opus over `bobe.voice.v2` ([speech](speech.md)).
 ESP32 bodies connect over mTLS BodyLink with owner-granted capabilities, and
 one at a time holds the voice lease ([ESP32 SDK](../esp32-sdk/README.md)).
 

@@ -67,10 +67,10 @@ struct VoiceModelCard: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(self.theme.colors.surface.opacity(0.4))
         )
-        .overlay(
+        .overlay {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(self.theme.colors.border.opacity(0.6), lineWidth: 1)
-        )
+        }
     }
 
     private var actionButtons: some View {

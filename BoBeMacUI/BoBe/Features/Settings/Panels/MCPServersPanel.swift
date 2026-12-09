@@ -218,7 +218,7 @@ struct MCPServersPanel: View {
                         }
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(self.theme.colors.surface))
+                        .background(self.theme.colors.surface, in: RoundedRectangle(cornerRadius: 6))
                     }
 
                     if self.servers.contains(where: { $0.status == nil }) {
@@ -267,7 +267,7 @@ struct MCPServersPanel: View {
             .background(
                 Capsule()
                     .fill(color.opacity(0.15))
-                    .overlay(Capsule().stroke(color.opacity(0.5), lineWidth: 0.5))
+                    .overlay { Capsule().stroke(color.opacity(0.5), lineWidth: 0.5) }
             )
             .foregroundStyle(color)
     }

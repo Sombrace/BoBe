@@ -23,6 +23,8 @@ settings:
     ENABLE_PREVIEWS: YES
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
     CODE_SIGN_STYLE: Automatic
@@ -62,10 +64,6 @@ targets:
       - path: BoBe
         excludes:
           - Resources/Info.plist
-    resources:
-      - path: BoBe/Resources
-        excludes:
-          - Info.plist
     dependencies:
       - target: PairingClient
       - package: Sparkle

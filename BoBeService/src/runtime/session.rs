@@ -17,6 +17,7 @@ use crate::util::sse::body_requests::BodyAction;
 use crate::util::sse::connection_manager::SseConnectionManager;
 use crate::util::sse::event_queue::EventQueue;
 use crate::util::sse::types::IndicatorType;
+use crate::util::time::Timestamp;
 
 pub(crate) struct RuntimeSession {
     checkin_trigger: Mutex<CheckinTrigger>,
@@ -48,7 +49,7 @@ impl RuntimeSession {
         &self,
         channel: crate::models::ids::ConversationChannelId,
         text: &str,
-        received_at: chrono::DateTime<chrono::Utc>,
+        received_at: Timestamp,
     ) -> Result<Option<uuid::Uuid>, crate::error::AppError> {
         self.message_handler
             .bind_owner_answer(channel, text, received_at)
@@ -170,7 +171,7 @@ impl RuntimeSession {
             let mut checkin = self.checkin_trigger.lock().await;
             let next = checkin.get_next_checkin_time();
             info!(
-                next_checkin = ?next.map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string()),
+                next_checkin = ?next.map(|t| t.get().strftime("%Y-%m-%d %H:%M:%S").to_string()),
                 "runtime_session.scheduler_status"
             );
         }
@@ -305,7 +306,7 @@ impl RuntimeSession {
         info!(
             loop_count = loop_counter,
             capture = self.capture_active(),
-            next_checkin = ?next_checkin.map(|t| t.format("%H:%M:%S").to_string()),
+            next_checkin = ?next_checkin.map(|t| t.get().strftime("%H:%M:%S").to_string()),
             "runtime_session.heartbeat"
         );
     }

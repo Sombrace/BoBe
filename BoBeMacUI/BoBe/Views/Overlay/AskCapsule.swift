@@ -119,7 +119,7 @@ struct AskCapsule: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(self.theme.colors.surface)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(self.theme.colors.text))
+                    .background(self.theme.colors.text, in: Circle())
             }
             .buttonStyle(BobePressStyle(scale: 0.9))
             .disabled(self.runs.activeRun != nil && !self.runs.canStop && !self.canStopVoice)

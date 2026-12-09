@@ -255,7 +255,7 @@ struct ProviderConfigurationForm: View {
                 .foregroundStyle(self.theme.colors.success)
                 .padding(.horizontal, 12)
                 .frame(height: 32)
-                .background(Capsule(style: .circular).fill(self.theme.colors.success.opacity(0.12)))
+                .background(self.theme.colors.success.opacity(0.12), in: Capsule(style: .circular))
                 .transition(.bobePop(anchor: .leading))
                 .accessibilityIdentifier("provider.connected")
             } else {
@@ -460,10 +460,10 @@ private struct ProviderKindTile: View {
                     RoundedRectangle(cornerRadius: BobeRadius.control, style: .continuous)
                         .fill(self.theme.colors.surface)
                         .shadow(color: self.theme.shadowTint.opacity(0.14), radius: 8, x: 0, y: 4)
-                        .overlay(
+                        .overlay {
                             RoundedRectangle(cornerRadius: BobeRadius.control, style: .continuous)
                                 .strokeBorder(self.theme.colors.primary.opacity(0.6), lineWidth: 1.5)
-                        )
+                        }
                         .matchedGeometryEffect(id: "provider.kind.selection", in: self.selection)
                 } else {
                     RoundedRectangle(cornerRadius: BobeRadius.control, style: .continuous)

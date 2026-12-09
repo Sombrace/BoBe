@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Local, NaiveTime, TimeZone, Utc};
+use jiff::civil::{self, Time};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -10,14 +10,15 @@ use crate::agent::PiRuntime;
 use crate::error::AppError;
 use crate::provider::JobInput;
 use crate::provider::memory_file::{MemoryFile, TARGET_MAX_BYTES};
+use crate::util::time::Timestamp;
 
-const DEFAULT_FIRE_AT: (u32, u32) = (3, 0);
+const DEFAULT_FIRE_AT: Time = civil::time(3, 0, 0, 0);
 
 pub(crate) struct ConsolidationScheduler {
     workers: Arc<PiRuntime>,
     memory_file: Arc<MemoryFile>,
     personal_data_lifecycle: Arc<tokio::sync::RwLock<()>>,
-    fire_at: NaiveTime,
+    fire_at: Time,
 }
 
 impl ConsolidationScheduler {
@@ -26,13 +27,11 @@ impl ConsolidationScheduler {
         memory_file: Arc<MemoryFile>,
         personal_data_lifecycle: Arc<tokio::sync::RwLock<()>>,
     ) -> Self {
-        let fire_at = NaiveTime::from_hms_opt(DEFAULT_FIRE_AT.0, DEFAULT_FIRE_AT.1, 0)
-            .unwrap_or(NaiveTime::MIN);
         Self {
             workers,
             memory_file,
             personal_data_lifecycle,
-            fire_at,
+            fire_at: DEFAULT_FIRE_AT,
         }
     }
 
@@ -46,7 +45,7 @@ impl ConsolidationScheduler {
                     .await
                     .is_ok_and(|body| body.len() > TARGET_MAX_BYTES * 3 / 4);
             first_pass = false;
-            let scheduled_wait = duration_until_next(self.fire_at, Utc::now());
+            let scheduled_wait = duration_until_next(self.fire_at, Timestamp::now());
             let wait = if needs_catchup {
                 Duration::ZERO
             } else {
@@ -160,50 +159,52 @@ impl ConsolidationScheduler {
     }
 }
 
-fn duration_until_next(fire_at: NaiveTime, now_utc: DateTime<Utc>) -> Duration {
-    let now_local = now_utc.with_timezone(&Local);
-    let today_target = Local
-        .from_local_datetime(&now_local.date_naive().and_time(fire_at))
-        .single();
-
-    let target = match today_target {
-        Some(t) if t > now_local => t,
-        _ => {
-            let tomorrow = now_local.date_naive().succ_opt().unwrap_or_else(|| {
-                tracing::warn!("date overflow; defaulting to 24h");
-                now_local.date_naive()
-            });
-            Local
-                .from_local_datetime(&tomorrow.and_time(fire_at))
-                .single()
-                .unwrap_or(now_local + chrono::TimeDelta::hours(24))
-        }
-    };
-
-    let delta = target.signed_duration_since(now_local);
-    let one_day = Duration::from_hours(24);
-    delta.to_std().unwrap_or(one_day)
+fn duration_until_next(fire_at: Time, now: Timestamp) -> Duration {
+    let now_local = now.local();
+    let target = now_local
+        .with()
+        .time(fire_at)
+        .build()
+        .ok()
+        .filter(|today| *today > now_local)
+        .or_else(|| {
+            now_local
+                .date()
+                .tomorrow()
+                .and_then(|tomorrow| {
+                    tomorrow
+                        .to_datetime(fire_at)
+                        .to_zoned_datetime(now_local.time_zone().clone())
+                })
+                .ok()
+        });
+    target
+        .and_then(|target| Duration::try_from(target.timestamp().duration_since(now.get())).ok())
+        .unwrap_or(Duration::from_hours(24))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn local(hour: i8) -> Timestamp {
+        civil::date(2026, 5, 8)
+            .at(hour, 0, 0, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
+            .unwrap()
+            .timestamp()
+            .into()
+    }
+
     #[test]
     fn duration_until_next_picks_today_when_in_future() {
-        let now_local = Local.with_ymd_and_hms(2026, 5, 8, 1, 0, 0).unwrap();
-        let now_utc = now_local.with_timezone(&Utc);
-        let fire = NaiveTime::from_hms_opt(3, 0, 0).unwrap();
-        let d = duration_until_next(fire, now_utc);
+        let d = duration_until_next(civil::time(3, 0, 0, 0), local(1));
         assert!(d.abs_diff(Duration::from_hours(2)) <= Duration::from_secs(1));
     }
 
     #[test]
     fn duration_until_next_picks_tomorrow_when_past() {
-        let now_local = Local.with_ymd_and_hms(2026, 5, 8, 4, 0, 0).unwrap();
-        let now_utc = now_local.with_timezone(&Utc);
-        let fire = NaiveTime::from_hms_opt(3, 0, 0).unwrap();
-        let d = duration_until_next(fire, now_utc);
+        let d = duration_until_next(civil::time(3, 0, 0, 0), local(4));
         assert!(d.abs_diff(Duration::from_hours(23)) <= Duration::from_secs(1));
     }
 }

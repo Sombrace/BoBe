@@ -1,6 +1,6 @@
 Native speech components linked into the BoBe daemon
 
-ptts 0.7.1 (Gradium / Laurent Mazare), https://github.com/gradium-ai/xn-ptts
+ptts 0.8.3 (Gradium / Laurent Mazare), https://github.com/gradium-ai/xn-ptts
   MIT, selected from MIT / Apache-2.0: ptts-MIT.txt
 
 xn 0.2.15 (Laurent Mazare), commit 5e2ff0ac6da66d209858f5ab526d7d4e0317b0be,

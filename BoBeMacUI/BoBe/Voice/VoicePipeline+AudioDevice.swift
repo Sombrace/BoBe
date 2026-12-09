@@ -1,4 +1,5 @@
-@preconcurrency import AudioToolbox
+import AudioToolbox
+import AVFAudio
 import Foundation
 import OSLog
 

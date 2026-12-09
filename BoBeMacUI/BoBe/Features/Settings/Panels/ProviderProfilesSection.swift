@@ -140,8 +140,8 @@ struct ProviderProfilesSection: View {
             )
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(self.theme.colors.surface))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(self.theme.colors.border.opacity(0.6), lineWidth: 1))
+        .background(self.theme.colors.surface, in: RoundedRectangle(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).stroke(self.theme.colors.border.opacity(0.6), lineWidth: 1) }
         .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
     }
 
@@ -315,7 +315,7 @@ struct ProviderProfilesSection: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(self.theme.colors.surface))
+        .background(self.theme.colors.surface, in: RoundedRectangle(cornerRadius: 14))
         .animation(BobeMotion.disclose, value: self.confirmRemoval?.id)
         .disabled(self.working)
     }

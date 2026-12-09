@@ -1,14 +1,13 @@
 use std::sync::Arc;
 
-use chrono::Utc;
 use tracing::{info, warn};
-
-use crate::error::AppError;
-use crate::models::ids::GoalId;
-use crate::models::types::GoalStatus;
 
 use super::file_store::GoalFileStore;
 use super::goal_md::GoalDoc;
+use crate::error::AppError;
+use crate::models::ids::GoalId;
+use crate::models::types::GoalStatus;
+use crate::util::time::Timestamp;
 
 pub(crate) struct GoalsService {
     store: Arc<GoalFileStore>,
@@ -153,7 +152,7 @@ impl GoalsService {
                     changed = true;
                 }
                 if changed {
-                    doc.updated_at = Utc::now();
+                    doc.updated_at = Timestamp::now();
                 }
                 doc
             })
@@ -207,7 +206,7 @@ fn prepare_new(mut doc: GoalDoc) -> Result<GoalDoc, AppError> {
     doc.title = normalize_title(&doc.title)?;
     validate_priority(doc.priority)?;
     validate_goal_sections(&doc)?;
-    let now = Utc::now();
+    let now = Timestamp::now();
     doc.created_at = now;
     doc.updated_at = now;
     Ok(doc)

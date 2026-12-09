@@ -33,7 +33,8 @@ pub(crate) mod tool_call_status {
 
 pub(crate) mod voice_wire {
     pub(crate) const TTS_OUTPUT_SAMPLE_RATE: u32 = 24_000;
-    pub(crate) const POCKET_TTS_MODEL_DIR: &str = "pocket-tts-en-b6369a24-q8";
+    pub(crate) const POCKET_TTS_MODEL_DIR: &str = "phonon-31m-en-q8";
+    pub(crate) const RETIRED_TTS_MODEL_DIRS: &[&str] = &["pocket-tts-en-b6369a24-q8"];
     pub(crate) const STREAMING_STT_MODEL_DIR: &str =
         "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17";
     pub(crate) const DEFAULT_PERSONA: &str = "alba";

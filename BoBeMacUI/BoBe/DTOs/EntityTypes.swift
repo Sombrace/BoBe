@@ -3,7 +3,7 @@ import Foundation
 nonisolated enum GoalStatus: String, Codable, Sendable, CaseIterable {
     case active, paused, completed, archived, unknown
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = GoalStatus(rawValue: raw) ?? .unknown
     }

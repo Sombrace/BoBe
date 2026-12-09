@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { BashOperations } from "@earendil-works/pi-coding-agent";
 import {
-  McpAbortError, parseJsonRpcMessage, type JsonRpcMessage, type McpTransport, type McpTransportSendOptions,
-  type McpTransportMessageListener, type McpTransportErrorListener, type McpTransportCloseListener,
+  McpAbortError, McpConnectionClosedError, parseJsonRpcMessage, type JsonRpcMessage, type McpTransport,
+  type McpTransportSendOptions, type McpTransportMessageListener, type McpTransportErrorListener,
+  type McpTransportCloseListener,
 } from "@earendil-works/pi-mcp";
 import { Serial, asError, assertActive, Cancelled, onAbort } from "./errors.ts";
 import { isRecord, type Json, type JsonObject } from "./protocol.ts";
@@ -190,11 +191,15 @@ export class OwnedMcpTransport implements McpTransport {
 
   async send(message: JsonRpcMessage, options?: McpTransportSendOptions): Promise<void> {
     const process = this.process;
-    if (!process || this.closed) throw new Error("MCP process is not available");
+    if (!process || this.closed) throw new McpConnectionClosedError("MCP process is not available");
     const frame = Buffer.from(`${JSON.stringify(message)}\n`);
     await this.writes.run(async () => {
       if (options?.signal?.aborted) throw new McpAbortError();
-      await process.write(frame);
+      try {
+        await process.write(frame);
+      } catch (error) {
+        throw new McpConnectionClosedError(`MCP process is not available: ${asError(error, "write failed").message}`);
+      }
     });
   }
 

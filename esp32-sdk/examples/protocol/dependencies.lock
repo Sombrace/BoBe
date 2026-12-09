@@ -23,7 +23,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 6.1.0
+    version: 6.1.1
 direct_dependencies:
 - bobe_protocol
 manifest_hash: 48930bdd21245b366eb9064970754a73f3c6b6d7eb5f255cabc8ed8fa94f8fb1

@@ -30,10 +30,10 @@ pub(crate) const fn current_artifact() -> Result<OllamaArtifact, &'static str> {
         || cfg!(all(target_os = "macos", target_arch = "x86_64"))
     {
         return Ok(OllamaArtifact {
-            version: "0.40.17",
-            url: "https://github.com/ollama/ollama/releases/download/v0.40.17/ollama-darwin.tgz",
-            sha256: "4b9db20d077c5a1e52fb4a6f2e6791f76ae945fd07c9b1a5647c82e927826653",
-            max_bytes: 200_000_000,
+            version: "0.40.21",
+            url: "https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-darwin.tgz",
+            sha256: "f6eb3742fafa6ed9bfe337ddcb8047a4fc369bb75f4eb4097761624e19c012ac",
+            max_bytes: 250_000_000,
             archive_name: "ollama-darwin.tgz",
             format: ArchiveFormat::TarGz,
             binary: "ollama",
@@ -42,10 +42,10 @@ pub(crate) const fn current_artifact() -> Result<OllamaArtifact, &'static str> {
     }
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         return Ok(OllamaArtifact {
-            version: "0.40.17",
-            url: "https://github.com/ollama/ollama/releases/download/v0.40.17/ollama-linux-amd64.tar.zst",
-            sha256: "1df9d6228bac5a22e420b242708c0d10e5b886db97bab99d446a41760f4e79af",
-            max_bytes: 1_600_000_000,
+            version: "0.40.21",
+            url: "https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64.tar.zst",
+            sha256: "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b",
+            max_bytes: 2_000_000_000,
             archive_name: "ollama-linux-amd64.tar.zst",
             format: ArchiveFormat::TarZstd,
             binary: "bin/ollama",

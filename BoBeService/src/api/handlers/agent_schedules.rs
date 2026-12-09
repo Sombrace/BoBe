@@ -5,9 +5,12 @@ use axum::{
     Json,
     extract::{Extension, Path, State},
 };
-use serde::Deserialize;
 use std::sync::Arc;
+
+use serde::Deserialize;
 use uuid::Uuid;
+
+use crate::util::time::Timestamp;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,7 +29,7 @@ pub(crate) struct Enabled {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Time {
     generation: i64,
-    at: chrono::DateTime<chrono::Utc>,
+    at: Timestamp,
 }
 
 fn personal(state: &AppState) -> Result<tokio::sync::OwnedRwLockReadGuard<()>, AppError> {

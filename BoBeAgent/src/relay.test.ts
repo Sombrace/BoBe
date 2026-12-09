@@ -321,3 +321,37 @@ test("Relay api metadata routes real pi sessions to Messages, Responses, and Cha
     await server.close();
   }
 });
+
+test("provider requests do not attribute BoBe to pi", async t => {
+  const paths = await fixture(t);
+  const sent: IncomingMessage["headers"][] = [];
+  const server = await relayServer((request, response) => {
+    request.url = request.url?.replace(/^\/openrouter\.ai/, "");
+    if (catalog(request, response)) return;
+    sent.push(request.headers);
+    chatResponse(response);
+  });
+  const config = configuration(paths);
+  config.profiles.test = {
+    kind: "rail_relay", auth_method: "api_key", api_key: "relay-fixture-token",
+    base_url: server.url.replace(/\/v1$/, "/openrouter.ai/v1"),
+  };
+  config.routes.chat.model = "chat-model";
+  const worker = new WorkerHost({
+    redactor: new Redactor(), notify: () => {}, call: async () => { throw new Error("Unexpected domain tool"); },
+  });
+  try {
+    await worker.request({ id: 1, method: "initialize", params: initializeParams(config) });
+    await worker.request({ id: 2, method: "chat", params: {
+      text: "Return a short response.", channel: "text", context: "",
+    } });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0]?.authorization, "Bearer relay-fixture-token");
+    for (const name of ["http-referer", "x-openrouter-title", "x-openrouter-categories"]) {
+      assert.equal(sent[0]?.[name], undefined, name);
+    }
+  } finally {
+    await worker.close();
+    await server.close();
+  }
+});

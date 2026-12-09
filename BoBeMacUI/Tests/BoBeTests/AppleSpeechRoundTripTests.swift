@@ -1,4 +1,4 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 @testable import BoBe
 import Foundation
 import Testing

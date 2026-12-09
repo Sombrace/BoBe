@@ -128,6 +128,23 @@ pub(crate) async fn reconcile_install_state(models_root: &Path) -> Result<(), Ap
     for artifact in ARTIFACTS {
         reconcile_replaced_model(models_root, artifact).await?;
     }
+    remove_retired_models(models_root).await
+}
+
+async fn remove_retired_models(models_root: &Path) -> Result<(), AppError> {
+    for retired in crate::constants::voice_wire::RETIRED_TTS_MODEL_DIRS {
+        let target = safe_model_target(models_root, retired)?;
+        for path in [
+            target.with_extension("replaced"),
+            target.with_extension("invalid"),
+            target,
+        ] {
+            if tokio::fs::try_exists(&path).await? {
+                remove_install_entry(&path).await?;
+                info!(path = %path.display(), "voice_install.retired_model_removed");
+            }
+        }
+    }
     Ok(())
 }
 
@@ -233,6 +250,35 @@ mod tests {
         assert!(artifact_installed_at(artifact, &target));
         assert!(!backup.exists());
         assert!(!target.join("partial").exists());
+        std::fs::remove_dir_all(models_root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn retired_voice_packs_are_removed_and_current_ones_kept() {
+        let models_root =
+            std::env::temp_dir().join(format!("bobe-voice-retired-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&models_root).expect("models root");
+        let artifact = &ARTIFACTS[0];
+        let current = safe_model_target(&models_root, artifact.target_subpath).unwrap();
+        create_artifact_files(&current, artifact.required_files);
+        let retired = models_root.join(crate::constants::voice_wire::RETIRED_TTS_MODEL_DIRS[0]);
+        for path in [
+            retired.clone(),
+            retired.with_extension("replaced"),
+            retired.with_extension("invalid"),
+        ] {
+            create_artifact_files(&path, &["config.json", "model.q8.gguf"]);
+        }
+        let unrelated = models_root.join("keep");
+        std::fs::create_dir_all(&unrelated).expect("unrelated");
+
+        reconcile_install_state(&models_root).await.unwrap();
+
+        assert!(!retired.exists());
+        assert!(!retired.with_extension("replaced").exists());
+        assert!(!retired.with_extension("invalid").exists());
+        assert!(artifact_installed_at(artifact, &current));
+        assert!(unrelated.exists());
         std::fs::remove_dir_all(models_root).unwrap();
     }
 
@@ -413,6 +459,7 @@ impl VoiceInstallService {
     ) -> Result<(), AppError> {
         reconcile_install_state(&self.models_root).await?;
 
+        let mut first_failure = None;
         for kind in kinds {
             let Some(art) = ARTIFACTS.iter().find(|artifact| artifact.kind == kind) else {
                 return Err(AppError::Internal(format!(
@@ -435,9 +482,16 @@ impl VoiceInstallService {
                 );
                 continue;
             }
-            self.install_one(art, &snapshot_tx, &cancel).await?;
+            match self.install_one(art, &snapshot_tx, &cancel).await {
+                Ok(()) => {}
+                Err(error @ AppError::Canceled(_)) => return Err(error),
+                Err(error) => {
+                    warn!(kind = %art.kind.label(), %error, "voice_install.kind_failed");
+                    first_failure.get_or_insert(error);
+                }
+            }
         }
-        Ok(())
+        first_failure.map_or(Ok(()), Err)
     }
 
     async fn install_one(
@@ -493,7 +547,7 @@ impl VoiceInstallService {
         } else {
             tokio::fs::write(
                 staging.join("NOTICE.txt"),
-                include_str!("../../assets/pocket-tts-NOTICE.txt"),
+                include_str!("../../assets/phonon-NOTICE.txt"),
             )
             .await?;
             if !artifact_installed_at(art, &staging) {

@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use chrono::Utc;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
 use crate::error::AppError;
+use crate::util::time::Timestamp;
 
 pub(crate) const DEFAULT_BODY: &str =
     "# BoBe Memory\n\n## Profile\n\n## Active Goals\n\n## Long-term\n\n## Recent\n";
@@ -86,8 +86,8 @@ impl MemoryFile {
         }) {
             return Ok(());
         }
-        let now = Utc::now();
-        let date = now.format("%Y-%m-%d %H:%M");
+        let now = Timestamp::now();
+        let date = now.get().strftime("%Y-%m-%d %H:%M");
         let line = format!("- {date} — {entry}");
         let new_body = upsert_bullet(&body, section, &line);
         self.commit(&bound_recent(&new_body)).await

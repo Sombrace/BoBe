@@ -170,7 +170,7 @@ fn body_mdns_service(config: &BodyConfig) -> mdns_sd::Result<mdns_sd::ServiceInf
     let hostname = config
         .advertised_hostname
         .trim_end_matches('.')
-        .trim_end_matches(".local");
+        .trim_suffix(".local");
     let fqdn = format!("{hostname}.local.");
     let properties = HashMap::from([
         ("pv".to_string(), "1".to_string()),

@@ -133,7 +133,7 @@ nonisolated enum InitializationStateWire: String, Codable, Sendable, Equatable {
     case personalizationRequired = "personalization_required"
     case ready
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = InitializationStateWire(rawValue: raw) ?? .providerRequired
     }

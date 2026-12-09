@@ -36,7 +36,7 @@ struct MicButton: View {
                         Image(systemName: self.badgeIcon)
                             .font(.system(size: 11))
                             .foregroundStyle(self.theme.colors.primary)
-                            .background(Circle().fill(self.theme.colors.surface).frame(width: 12, height: 12))
+                            .background { Circle().fill(self.theme.colors.surface).frame(width: 12, height: 12) }
                             .offset(x: 2, y: -2)
                     }
                 }

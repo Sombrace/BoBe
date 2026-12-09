@@ -1,11 +1,13 @@
 use std::path::PathBuf;
 
-use chrono::{TimeDelta, Utc};
+use jiff::civil::Date;
+use jiff::{SignedDuration, Span};
 use sqlx::SqlitePool;
 use tracing::{info, warn};
 
 use crate::config::Config;
 use crate::error::AppError;
+use crate::util::time::Timestamp;
 
 pub(crate) const RETENTION_INTERVAL: std::time::Duration = std::time::Duration::from_hours(6);
 const CONVERSATION_PRUNE_BATCH_SIZE: i64 = 100;
@@ -44,7 +46,10 @@ pub(crate) async fn run(pool: &SqlitePool, config: &Config) {
 }
 
 async fn prune_closed_conversations(pool: &SqlitePool, config: &Config) -> Result<u64, AppError> {
-    let cutoff = Utc::now() - TimeDelta::days(i64::from(config.conversation.closed_retention_days));
+    let cutoff =
+        SignedDuration::try_from_hours(24 * i64::from(config.conversation.closed_retention_days))
+            .and_then(|age| Timestamp::now().checked_sub(age))
+            .unwrap_or(Timestamp::MIN);
     let keep_count = i64::from(config.conversation.closed_retention_count);
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     let candidate_ids: Vec<(Vec<u8>,)> = sqlx::query_as(
@@ -91,7 +96,7 @@ async fn prune_closed_conversations(pool: &SqlitePool, config: &Config) -> Resul
 #[derive(Debug)]
 struct LogFile {
     path: PathBuf,
-    date: chrono::NaiveDate,
+    date: Date,
     bytes: u64,
     active: bool,
 }
@@ -105,8 +110,10 @@ fn prune_daily_logs(config: &crate::config::LoggingConfig) -> std::io::Result<(u
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((0, 0)),
         Err(error) => return Err(error),
     };
-    let today = Utc::now().date_naive();
-    let cutoff = today - TimeDelta::days(i64::from(config.retention_days));
+    let today = Timestamp::now().utc_date();
+    let cutoff = Span::new()
+        .try_days(i64::from(config.retention_days))
+        .map_or(Date::MIN, |retention| today.saturating_sub(retention));
     let owned_prefix = format!("{prefix}.");
     let owned_suffix = format!(".{}", crate::util::logging::DAILY_LOG_SUFFIX);
     let mut files = Vec::new();
@@ -121,7 +128,7 @@ fn prune_daily_logs(config: &crate::config::LoggingConfig) -> std::io::Result<(u
         else {
             continue;
         };
-        let Ok(date) = chrono::NaiveDate::parse_from_str(date_text, "%Y-%m-%d") else {
+        let Ok(date) = Date::strptime("%Y-%m-%d", date_text) else {
             continue;
         };
         if entry.file_type()?.is_file() {
@@ -176,11 +183,7 @@ mod tests {
         pool
     }
 
-    async fn insert_conversation(
-        pool: &SqlitePool,
-        state: &str,
-        closed_at: chrono::DateTime<Utc>,
-    ) -> Vec<u8> {
+    async fn insert_conversation(pool: &SqlitePool, state: &str, closed_at: Timestamp) -> Vec<u8> {
         let id = uuid::Uuid::new_v4().as_bytes().to_vec();
         sqlx::query("INSERT INTO conversations (id, state, closed_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?3, ?3)")
             .bind(&id).bind(state).bind(closed_at).execute(pool).await.unwrap();
@@ -190,7 +193,7 @@ mod tests {
     #[tokio::test]
     async fn pruning_is_bounded_and_preserves_active() {
         let pool = test_pool().await;
-        let old = Utc::now() - TimeDelta::days(365);
+        let old = Timestamp::now() - SignedDuration::from_hours(24 * 365);
         let active = insert_conversation(&pool, "active", old).await;
         for _ in 0..105 {
             insert_conversation(&pool, "closed", old).await;
@@ -230,7 +233,12 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        insert_conversation(&pool, "closed", Utc::now() - TimeDelta::days(365)).await;
+        insert_conversation(
+            &pool,
+            "closed",
+            Timestamp::now() - SignedDuration::from_hours(24 * 365),
+        )
+        .await;
         let mut writer = pool.begin().await.unwrap();
         sqlx::query("INSERT INTO conversations (id) VALUES (?1)")
             .bind(uuid::Uuid::new_v4())
@@ -257,7 +265,7 @@ mod tests {
     #[tokio::test]
     async fn pruning_preserves_executable_jobs_and_tombstones_terminal_requests() {
         let pool = test_pool().await;
-        let old = Utc::now() - TimeDelta::days(365);
+        let old = Timestamp::now() - SignedDuration::from_hours(24 * 365);
         for status in ["queued", "running", "completed", "failed"] {
             sqlx::query(
                 "INSERT INTO message_requests \
@@ -300,7 +308,7 @@ mod tests {
             std::env::temp_dir().join(format!("bobe-retention-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
         drop(crate::util::logging::daily_appender(&directory, "bobe").unwrap());
-        let today = Utc::now().date_naive().to_string();
+        let today = Timestamp::now().utc_date().to_string();
         let current = std::fs::read_dir(&directory)
             .unwrap()
             .map(Result::unwrap)
@@ -310,7 +318,10 @@ mod tests {
             .into_string()
             .unwrap();
         assert_eq!(current, format!("bobe.{today}.log"));
-        let old = (Utc::now().date_naive() - TimeDelta::days(30)).to_string();
+        let old = Timestamp::now()
+            .utc_date()
+            .saturating_sub(Span::new().days(30))
+            .to_string();
         std::fs::write(
             directory.join(current.replace(&today, &old)),
             vec![0_u8; 10],

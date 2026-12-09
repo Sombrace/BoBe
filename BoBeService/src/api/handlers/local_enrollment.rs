@@ -1,3 +1,4 @@
+use std::mem::DropGuard;
 use std::sync::{Arc, Mutex};
 
 use axum::Json;
@@ -21,10 +22,9 @@ struct BootstrapState {
     reserved: bool,
 }
 
-struct BootstrapReservation {
-    state: Arc<Mutex<BootstrapState>>,
-    committed: bool,
-}
+type SharedBootstrapState = Arc<Mutex<BootstrapState>>;
+
+struct BootstrapReservation(DropGuard<SharedBootstrapState, fn(SharedBootstrapState)>);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,27 +72,19 @@ impl LocalEnrollmentBootstrap {
             return None;
         }
         state.reserved = true;
-        Some(BootstrapReservation {
-            state: Arc::clone(&self.state),
-            committed: false,
-        })
+        Some(BootstrapReservation(DropGuard::new(
+            Arc::clone(&self.state),
+            |state| lock_or_recover(&state).reserved = false,
+        )))
     }
 }
 
 impl BootstrapReservation {
-    fn commit(mut self) {
-        let mut state = lock_or_recover(&self.state);
+    fn commit(self) {
+        let state = DropGuard::dismiss(self.0);
+        let mut state = lock_or_recover(&state);
         state.verifier = None;
         state.reserved = false;
-        self.committed = true;
-    }
-}
-
-impl Drop for BootstrapReservation {
-    fn drop(&mut self) {
-        if !self.committed {
-            lock_or_recover(&self.state).reserved = false;
-        }
     }
 }
 

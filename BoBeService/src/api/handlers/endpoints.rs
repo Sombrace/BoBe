@@ -10,6 +10,7 @@ use crate::api::principal::Principal;
 use crate::app_state::AppState;
 use crate::db::endpoint_repo::{EndpointRecord, EndpointUpsert};
 use crate::error::AppError;
+use crate::util::time::Timestamp;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,7 +73,7 @@ pub(crate) struct EndpointResponse {
     protocol_max: i64,
     capabilities: serde_json::Value,
     observed_capabilities: serde_json::Value,
-    revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+    revoked_at: Option<Timestamp>,
 }
 
 impl From<EndpointRecord> for EndpointResponse {

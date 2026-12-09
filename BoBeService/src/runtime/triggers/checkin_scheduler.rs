@@ -1,15 +1,18 @@
-use chrono::{DateTime, Local, NaiveTime, TimeDelta, Utc};
+use jiff::SignedDuration;
+use jiff::civil::Time;
 use tracing::{debug, info, warn};
 
+use crate::util::time::Timestamp;
+
 pub(crate) struct CheckinScheduler {
-    times: Vec<NaiveTime>,
+    times: Vec<Time>,
     interval_minutes: Option<u64>,
     jitter_minutes: i32,
     enabled: bool,
-    fired_slot: Option<DateTime<Utc>>,
-    next_slot: Option<DateTime<Utc>>,
-    next_checkin: Option<DateTime<Utc>>,
-    next_interval_checkin: Option<DateTime<Utc>>,
+    fired_slot: Option<Timestamp>,
+    next_slot: Option<Timestamp>,
+    next_checkin: Option<Timestamp>,
+    next_interval_checkin: Option<Timestamp>,
 }
 
 impl CheckinScheduler {
@@ -21,7 +24,7 @@ impl CheckinScheduler {
     ) -> Self {
         let parsed_times = Self::parse_times(times);
         info!(
-            times = ?parsed_times.iter().map(|t| t.format("%H:%M").to_string()).collect::<Vec<_>>(),
+            times = ?parsed_times.iter().map(|t| t.strftime("%H:%M").to_string()).collect::<Vec<_>>(),
             interval_minutes = ?interval_minutes,
             jitter_minutes,
             enabled,
@@ -39,13 +42,13 @@ impl CheckinScheduler {
         }
     }
 
-    fn parse_times(times: &[String]) -> Vec<NaiveTime> {
+    fn parse_times(times: &[String]) -> Vec<Time> {
         let mut parsed = Vec::new();
         for time_str in times {
             let parts: Vec<&str> = time_str.split(':').collect();
             if parts.len() == 2 {
-                if let (Ok(hour), Ok(minute)) = (parts[0].parse::<u32>(), parts[1].parse::<u32>())
-                    && let Some(t) = NaiveTime::from_hms_opt(hour, minute, 0)
+                if let (Ok(hour), Ok(minute)) = (parts[0].parse::<i8>(), parts[1].parse::<i8>())
+                    && let Ok(t) = Time::new(hour, minute, 0, 0)
                 {
                     parsed.push(t);
                 }
@@ -71,15 +74,15 @@ impl CheckinScheduler {
         self.next_slot = None;
         self.next_checkin = None;
         self.next_interval_checkin = None;
-        self.refresh_schedules(Utc::now());
+        self.refresh_schedules(Timestamp::now());
         info!(enabled, "checkin_scheduler.reconfigured");
     }
 
     pub(crate) fn should_checkin(&mut self) -> bool {
-        self.should_checkin_at(Utc::now())
+        self.should_checkin_at(Timestamp::now())
     }
 
-    fn should_checkin_at(&mut self, now: DateTime<Utc>) -> bool {
+    fn should_checkin_at(&mut self, now: Timestamp) -> bool {
         if !self.enabled {
             return false;
         }
@@ -117,10 +120,10 @@ impl CheckinScheduler {
     }
 
     pub(crate) fn mark_checkin_done(&mut self) {
-        self.mark_checkin_done_at(Utc::now());
+        self.mark_checkin_done_at(Timestamp::now());
     }
 
-    fn mark_checkin_done_at(&mut self, now: DateTime<Utc>) {
+    fn mark_checkin_done_at(&mut self, now: Timestamp) {
         if !self.times.is_empty() && self.next_checkin.is_some_and(|next| now >= next) {
             self.fired_slot = self.next_slot;
             self.schedule_next_checkin(now);
@@ -131,12 +134,12 @@ impl CheckinScheduler {
 
         let next = self.get_next_checkin_time();
         info!(
-            next = ?next.map(|t| t.format("%H:%M:%S").to_string()),
+            next = ?next.map(|t| t.get().strftime("%H:%M:%S").to_string()),
             "checkin_scheduler.done"
         );
     }
 
-    pub(crate) fn get_next_checkin_time(&mut self) -> Option<DateTime<Utc>> {
+    pub(crate) fn get_next_checkin_time(&mut self) -> Option<Timestamp> {
         if !self.enabled {
             return None;
         }
@@ -144,7 +147,7 @@ impl CheckinScheduler {
             return None;
         }
 
-        let now = Utc::now();
+        let now = Timestamp::now();
         self.refresh_schedules(now);
 
         [self.next_checkin, self.next_interval_checkin]
@@ -153,7 +156,7 @@ impl CheckinScheduler {
             .min()
     }
 
-    fn refresh_schedules(&mut self, now: DateTime<Utc>) {
+    fn refresh_schedules(&mut self, now: Timestamp) {
         if !self.times.is_empty() && self.next_checkin.is_none() {
             self.schedule_next_checkin(now);
         }
@@ -162,7 +165,7 @@ impl CheckinScheduler {
         }
     }
 
-    fn schedule_next_checkin(&mut self, after: DateTime<Utc>) {
+    fn schedule_next_checkin(&mut self, after: Timestamp) {
         if self.times.is_empty() {
             self.next_slot = None;
             self.next_checkin = None;
@@ -170,28 +173,26 @@ impl CheckinScheduler {
         }
 
         let after = self.fired_slot.map_or(after, |slot| slot.max(after));
-        let local_now = after.with_timezone(&Local);
-        let today = local_now.date_naive();
-        let local_time = local_now.time();
+        let local_now = after.local();
+        let today = local_now.date();
+        let at = |date: jiff::civil::Date, time: Time| {
+            date.to_datetime(time)
+                .to_zoned_datetime(local_now.time_zone().clone())
+                .ok()
+                .map(|zoned| Timestamp::from(zoned.timestamp()))
+        };
 
-        let mut next_time: Option<DateTime<Utc>> = None;
-        for &t in &self.times {
-            if t > local_time {
-                let naive_dt = today.and_time(t);
-                let local_dt = naive_dt.and_local_timezone(Local).single();
-                if let Some(dt) = local_dt {
-                    next_time = Some(dt.with_timezone(&Utc));
-                    break;
-                }
-            }
-        }
+        let mut next_time = self
+            .times
+            .iter()
+            .filter(|&&time| time > local_now.time())
+            .find_map(|&time| at(today, time));
 
         if next_time.is_none() {
-            let tomorrow = today + TimeDelta::days(1);
-            let naive_dt = tomorrow.and_time(self.times[0]);
-            if let Some(dt) = naive_dt.and_local_timezone(Local).single() {
-                next_time = Some(dt.with_timezone(&Utc));
-            }
+            next_time = today
+                .tomorrow()
+                .ok()
+                .and_then(|tomorrow| at(tomorrow, self.times[0]));
         }
 
         self.next_slot = next_time;
@@ -199,48 +200,45 @@ impl CheckinScheduler {
             && self.jitter_minutes > 0
         {
             let jitter = rand::random_range(-self.jitter_minutes..=self.jitter_minutes);
-            *t += TimeDelta::minutes(jitter as i64);
+            *t += SignedDuration::from_mins(i64::from(jitter));
         }
 
         self.next_checkin = next_time;
         if let Some(t) = next_time {
-            debug!(next = %t.format("%Y-%m-%d %H:%M:%S"), "checkin_scheduler.scheduled_next_time");
+            debug!(next = %t.get().strftime("%Y-%m-%d %H:%M:%S"), "checkin_scheduler.scheduled_next_time");
         }
     }
 
-    fn schedule_next_interval(&mut self, after: DateTime<Utc>) {
+    fn schedule_next_interval(&mut self, after: Timestamp) {
         let Some(interval) = self.interval_minutes else {
             self.next_interval_checkin = None;
             return;
         };
 
-        let mut next_time = after + TimeDelta::minutes(interval as i64);
+        let mut next_time = after + SignedDuration::from_mins(interval as i64);
 
         if self.jitter_minutes > 0 {
             let jitter = rand::random_range(-self.jitter_minutes..=self.jitter_minutes);
-            next_time += TimeDelta::minutes(jitter as i64);
+            next_time += SignedDuration::from_mins(i64::from(jitter));
         }
 
         self.next_interval_checkin = Some(next_time);
-        debug!(next = %next_time.format("%Y-%m-%d %H:%M:%S"), "checkin_scheduler.scheduled_interval");
+        debug!(next = %next_time.get().strftime("%Y-%m-%d %H:%M:%S"), "checkin_scheduler.scheduled_interval");
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::{NaiveDate, TimeZone};
 
     use super::*;
 
-    fn local(day: u32, hour: u32, minute: u32) -> DateTime<Utc> {
-        let naive = NaiveDate::from_ymd_opt(2026, 1, day)
-            .and_then(|date| date.and_hms_opt(hour, minute, 0))
-            .unwrap();
-        Local
-            .from_local_datetime(&naive)
-            .single()
+    fn local(day: i8, hour: i8, minute: i8) -> Timestamp {
+        jiff::civil::date(2026, 1, day)
+            .at(hour, minute, 0, 0)
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
             .unwrap()
-            .with_timezone(&Utc)
+            .timestamp()
+            .into()
     }
 
     #[test]

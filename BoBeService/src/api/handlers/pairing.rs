@@ -548,8 +548,10 @@ fn decode_fixed<const N: usize>(value: &str) -> Result<[u8; N], AppError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::assert_matches;
+
+    use super::*;
+    use crate::util::time::Timestamp;
 
     #[test]
     fn canonicalizes_root_origins_and_marks_transport() {
@@ -576,7 +578,7 @@ mod tests {
             runtime_incarnation_id: Uuid::from_u128(8),
             daemon_version: "test",
             schema_version: 1,
-            started_at: chrono::Utc::now(),
+            started_at: Timestamp::now(),
         };
         let origin = canonical_pairing_origin("https://bobe.example.net:8766/").unwrap();
         let context = |profile| -> serde_json::Value {

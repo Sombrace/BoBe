@@ -306,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    private func showServiceErrorDialog(error: Error, retryRounds: Int) async -> Bool {
+    private func showServiceErrorDialog(error: any Error, retryRounds: Int) async -> Bool {
         let isPersistent = retryRounds >= 2
         let summary = isPersistent
             ? L10n.tr("app.service_error.persistent_summary")

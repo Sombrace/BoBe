@@ -13,7 +13,6 @@ const safeEnvironment = new Set([
   "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy",
 ]);
 for (const name of new Set(Object.keys(process.env)).difference(safeEnvironment)) delete process.env[name];
-setGlobalProxyFromEnv();
 process.umask(0o077);
 
 const redactor = new Redactor();
@@ -68,6 +67,7 @@ const report = (error: unknown): void => {
 try {
   const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
   if (major < 26 || (major === 26 && minor < 12)) throw new Error("BoBe pi requires Node.js 26.12.0 or later");
+  setGlobalProxyFromEnv();
   const stop = (): void => { void rpc.finish().catch(report); };
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);

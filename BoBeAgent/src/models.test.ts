@@ -59,7 +59,7 @@ test("generic catalog discovery uses the owner token and never fabricates a succ
   }
 });
 
-test("Ollama discovery preserves actual vision capability and model context limits", async t => {
+test("Ollama discovery preserves actual vision capability and the context Ollama serves", async t => {
   const paths = await fixture(t);
   const requests: string[] = [];
   const server = await listen((request, response) => {
@@ -76,6 +76,7 @@ test("Ollama discovery preserves actual vision capability and model context limi
         response.end(JSON.stringify({
           capabilities: value.model === "local-vision" ? ["completion", "tools", "vision"] : ["completion", "tools"],
           model_info: { "model.context_length": 32_768 },
+          ...(value.model === "local-text" ? { serving_context_length: 8_192 } : {}),
         }));
       });
     } else {
@@ -95,7 +96,7 @@ test("Ollama discovery preserves actual vision capability and model context limi
     const vision = models.find(model => isRecord(model) && model.id === "local-vision");
     const text = models.find(model => isRecord(model) && model.id === "local-text");
     assert.ok(isRecord(vision) && vision.vision && vision.context_window === 32_768);
-    assert.ok(isRecord(text) && !text.vision && text.context_window === 32_768);
+    assert.ok(isRecord(text) && !text.vision && text.context_window === 8_192);
     assert.deepEqual(requests, ["/api/tags", "/api/show", "/api/show"]);
   } finally {
     await profiles.close();

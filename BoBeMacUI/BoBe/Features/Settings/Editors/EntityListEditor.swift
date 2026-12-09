@@ -155,7 +155,7 @@ struct EntityListEditor<E: EditableEntity, CR: Sendable, UR: Sendable>: View {
                                         .bobeTextStyle(.badge)
                                         .padding(.horizontal, 4)
                                         .padding(.vertical, 1)
-                                        .background(Capsule().fill(self.theme.colors.primary.opacity(0.2)))
+                                        .background(self.theme.colors.primary.opacity(0.2), in: Capsule())
                                         .foregroundStyle(self.theme.colors.primary)
                                 }
                             }
@@ -193,7 +193,7 @@ struct EntityListEditor<E: EditableEntity, CR: Sendable, UR: Sendable>: View {
                         .foregroundStyle(self.theme.colors.tertiary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(self.theme.colors.tertiary.opacity(0.15)))
+                        .background(self.theme.colors.tertiary.opacity(0.15), in: Capsule())
                 }
                 if entity.isDefault {
                     Text(L10n.tr("settings.editor.badge.default"))
@@ -201,7 +201,7 @@ struct EntityListEditor<E: EditableEntity, CR: Sendable, UR: Sendable>: View {
                         .foregroundStyle(self.theme.colors.primary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(self.theme.colors.primary.opacity(0.15)))
+                        .background(self.theme.colors.primary.opacity(0.15), in: Capsule())
                 }
                 Spacer()
 

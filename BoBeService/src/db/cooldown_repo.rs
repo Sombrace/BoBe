@@ -1,9 +1,10 @@
-use crate::error::AppError;
-use crate::models::cooldown::{Cooldown, CooldownInfo};
-use chrono::{DateTime, Utc};
 use sqlx::SqlitePool;
 use tokio::sync::Mutex;
 use tracing::{debug, info};
+
+use crate::error::AppError;
+use crate::models::cooldown::{Cooldown, CooldownInfo};
+use crate::util::time::Timestamp;
 
 const SELECT_STATE: &str = "SELECT id, last_engagement, last_user_response, created_at, updated_at FROM cooldown_state ORDER BY created_at, id LIMIT 1";
 
@@ -45,7 +46,7 @@ impl SqliteCooldownRepo {
 
     pub(crate) async fn update_last_engagement(
         &self,
-        timestamp: DateTime<Utc>,
+        timestamp: Timestamp,
     ) -> Result<(), AppError> {
         self.record(
             "UPDATE cooldown_state SET last_engagement = ?1, updated_at = ?2 WHERE id = ?3",
@@ -59,7 +60,7 @@ impl SqliteCooldownRepo {
 
     pub(crate) async fn update_last_user_response(
         &self,
-        timestamp: DateTime<Utc>,
+        timestamp: Timestamp,
     ) -> Result<(), AppError> {
         self.record(
             "UPDATE cooldown_state SET last_user_response = ?1, updated_at = ?2 WHERE id = ?3",
@@ -74,7 +75,7 @@ impl SqliteCooldownRepo {
     async fn record(
         &self,
         statement: &'static str,
-        timestamp: DateTime<Utc>,
+        timestamp: Timestamp,
         apply: impl FnOnce(&mut Cooldown),
     ) -> Result<(), AppError> {
         let mut state = self.state.lock().await;
@@ -82,7 +83,7 @@ impl SqliteCooldownRepo {
             Some(cooldown) => cooldown,
             None => self.fetch_or_create().await?,
         };
-        let updated_at = Utc::now();
+        let updated_at = Timestamp::now();
         sqlx::query(statement)
             .bind(timestamp)
             .bind(updated_at)
@@ -126,11 +127,13 @@ impl SqliteCooldownRepo {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::db::test_helpers::in_memory_pool;
-    use chrono::TimeDelta;
     use std::sync::Arc;
     use std::time::Duration;
+
+    use jiff::SignedDuration;
+
+    use super::*;
+    use crate::db::test_helpers::in_memory_pool;
 
     async fn stored(pool: &SqlitePool) -> Cooldown {
         sqlx::query_as::<_, Cooldown>(SELECT_STATE)
@@ -172,7 +175,7 @@ mod tests {
         let (loaded, checked, responded, other_loaded) = tokio::join!(
             repo.load_or_create(),
             repo.check_cooldown(5, 30),
-            repo.update_last_user_response(Utc::now()),
+            repo.update_last_user_response(Timestamp::now()),
             other.load_or_create(),
         );
         loaded.expect("load");
@@ -219,7 +222,7 @@ mod tests {
 
         let update = tokio::spawn({
             let repo = Arc::clone(&repo);
-            async move { repo.update_last_engagement(Utc::now()).await }
+            async move { repo.update_last_engagement(Timestamp::now()).await }
         });
         tokio::time::timeout(Duration::from_secs(5), async {
             while repo.state.try_lock().is_ok() {
@@ -252,11 +255,11 @@ mod tests {
     async fn concurrent_updates_leave_the_cache_equal_to_sqlite() {
         let pool = in_memory_pool().await;
         let repo = Arc::new(SqliteCooldownRepo::new(pool.clone()));
-        let start = Utc::now() - TimeDelta::minutes(60);
+        let start = Timestamp::now() - SignedDuration::from_mins(60);
         let updates = (0..24)
             .map(|index| {
                 let repo = Arc::clone(&repo);
-                let timestamp = start + TimeDelta::seconds(index);
+                let timestamp = start + SignedDuration::from_secs(index);
                 tokio::spawn(async move {
                     if index % 2 == 0 {
                         repo.update_last_engagement(timestamp).await
@@ -291,7 +294,7 @@ mod tests {
         let pool = in_memory_pool().await;
         let repo = SqliteCooldownRepo::new(pool);
         repo.load_or_create().await.expect("seed cooldown state");
-        repo.update_last_engagement(Utc::now())
+        repo.update_last_engagement(Timestamp::now())
             .await
             .expect("record engagement");
 
@@ -307,7 +310,7 @@ mod tests {
         let pool = in_memory_pool().await;
         let repo = SqliteCooldownRepo::new(pool);
         repo.load_or_create().await.expect("seed cooldown state");
-        let past = Utc::now() - TimeDelta::minutes(10);
+        let past = Timestamp::now() - SignedDuration::from_mins(10);
         repo.update_last_engagement(past)
             .await
             .expect("record old engagement");
@@ -318,7 +321,7 @@ mod tests {
     async fn update_user_response_persists() {
         let pool = in_memory_pool().await;
         let repo = SqliteCooldownRepo::new(pool.clone());
-        let ts = Utc::now();
+        let ts = Timestamp::now();
         repo.update_last_user_response(ts)
             .await
             .expect("update user response");

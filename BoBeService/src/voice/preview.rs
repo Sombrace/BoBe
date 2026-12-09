@@ -47,7 +47,7 @@ impl Preview {
         let voice = request.voice.as_deref().unwrap_or(&defaults.persona);
         if !VOICES.contains(&voice) {
             return Err(AppError::Validation(format!(
-                "Unknown Pocket TTS voice: {voice}"
+                "Unknown daemon voice: {voice}"
             )));
         }
         let speed = request.speed.unwrap_or(defaults.speed);
