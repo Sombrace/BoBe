@@ -108,7 +108,7 @@ actor WB12OnboardingService {
         }
         let candidate = matches[0]
         let nonce = Self.nonce()
-        try Self.writeAll(
+        try await Self.writeAll(
             WB12OnboardingProtocol.configure(
                 nonce: nonce,
                 ssid: ssid,
@@ -155,7 +155,7 @@ actor WB12OnboardingService {
         }
         let nonce = Self.nonce()
         do {
-            try Self.writeAll(
+            try await Self.writeAll(
                 WB12OnboardingProtocol.info(nonce: nonce),
                 to: descriptor
             )
@@ -194,23 +194,20 @@ actor WB12OnboardingService {
         return bytes.map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func writeAll(_ data: Data, to descriptor: Int32) throws {
-        try data.withUnsafeBytes { bytes in
-            guard let base = bytes.baseAddress else { return }
-            var offset = 0
-            while offset < bytes.count {
-                let count = Darwin.write(
-                    descriptor,
-                    base.advanced(by: offset),
-                    bytes.count - offset
-                )
-                if count > 0 {
-                    offset += count
-                } else if errno == EAGAIN || errno == EINTR {
-                    usleep(10_000)
-                } else {
-                    throw POSIXError(.EIO)
-                }
+    private static func writeAll(_ data: Data, to descriptor: Int32) async throws {
+        var offset = 0
+        while offset < data.count {
+            let (count, failure) = data.withUnsafeBytes { bytes -> (Int, Int32) in
+                guard let base = bytes.baseAddress else { return (0, EIO) }
+                let count = Darwin.write(descriptor, base.advanced(by: offset), bytes.count - offset)
+                return (count, count > 0 ? 0 : errno)
+            }
+            if count > 0 {
+                offset += count
+            } else if failure == EAGAIN || failure == EINTR {
+                try await Task.sleep(for: .milliseconds(10))
+            } else {
+                throw POSIXError(.EIO)
             }
         }
     }
