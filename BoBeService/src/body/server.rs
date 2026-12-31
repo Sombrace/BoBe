@@ -148,14 +148,18 @@ fn tls_config(
     }
     anyhow::ensure!(!client_roots.is_empty(), "BodyLink client CA file is empty");
 
-    let webpki: Arc<dyn ClientCertVerifier> = WebPkiClientVerifier::builder(Arc::new(client_roots))
-        .build()
-        .context("build BodyLink client certificate verifier")?;
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let webpki: Arc<dyn ClientCertVerifier> =
+        WebPkiClientVerifier::builder_with_provider(Arc::new(client_roots), Arc::clone(&provider))
+            .build()
+            .context("build BodyLink client certificate verifier")?;
     let pinned: Arc<dyn ClientCertVerifier> = Arc::new(RegistryClientCertVerifier {
         inner: webpki,
         identities,
     });
-    let mut server_config = rustls::ServerConfig::builder()
+    let mut server_config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .context("configure BodyLink TLS protocol versions")?
         .with_client_cert_verifier(pinned)
         .with_single_cert(server_chain, private_key)
         .context("build BodyLink TLS server configuration")?;
