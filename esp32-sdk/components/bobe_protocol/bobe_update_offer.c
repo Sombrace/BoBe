@@ -170,7 +170,7 @@ bobe_update_offer_result_t bobe_update_offer_parse(
         return BOBE_UPDATE_OFFER_MALFORMED;
     }
 
-    unsigned char decoded_signature[96];
+    unsigned char decoded_signature[144];
     size_t decoded_length = 0;
     if (!decode_base64(
             signature->valuestring,

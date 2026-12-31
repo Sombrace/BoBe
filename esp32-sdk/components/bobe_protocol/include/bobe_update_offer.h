@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define BOBE_UPDATE_SIGNATURE_BASE64_MAX 128U
+#define BOBE_UPDATE_SIGNATURE_BASE64_MAX 192U
 
 typedef bool (*bobe_update_signature_verifier_t)(
     const unsigned char *manifest,

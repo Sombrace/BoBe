@@ -116,6 +116,20 @@ class UpdateOfferToolTests(unittest.TestCase):
         ):
             create_update_offer.build_offer(self.args())
 
+    def test_builds_canonical_verifiable_p384_offer(self) -> None:
+        key_p384 = self.root / "key-p384.pem"
+        pub_p384 = self.root / "public-p384.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-384", "-out", str(key_p384)], check=True, capture_output=True)
+        subprocess.run(["openssl", "pkey", "-in", str(key_p384), "-pubout", "-out", str(pub_p384)], check=True, capture_output=True)
+        out_path = self.root / "offer-p384.json"
+        create_update_offer.build_offer(self.args(private_key=key_p384, output=out_path))
+        offer = json.loads(out_path.read_text())
+        self.assertLessEqual(len(offer["signature"]), 192)
+        signature = self.root / "signature-p384.der"
+        signature.write_bytes(base64.b64decode(offer["signature"], validate=True))
+        source = self.root / "manifest-p384.json"
+        source.write_text(offer["manifest"])
+        subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(pub_p384), "-signature", str(signature), str(source)], check=True, capture_output=True)
 
 if __name__ == "__main__":
     unittest.main()
