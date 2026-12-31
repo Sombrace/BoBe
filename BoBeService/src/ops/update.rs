@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use aws_lc_rs::signature::{ML_DSA_65, UnparsedPublicKey};
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -428,28 +429,35 @@ fn verify_manifest_with_key(
     expected_platform: &str,
     current_database_schema: i64,
 ) -> Result<StandaloneManifest, AppError> {
-    let mut key_bytes = [0_u8; 32];
-    match base64::engine::general_purpose::STANDARD.decode_slice(public_key_base64, &mut key_bytes)
-    {
-        Ok(32) => {}
-        Ok(_) | Err(base64::DecodeSliceError::OutputSliceTooSmall) => {
-            return Err(AppError::Config(
-                "update public key must be 32 bytes".into(),
-            ));
-        }
-        Err(base64::DecodeSliceError::DecodeError(error)) => {
-            return Err(AppError::Config(format!("update public key: {error}")));
-        }
-    }
-    let key = VerifyingKey::from_bytes(&key_bytes)
+    let key_bytes = base64::engine::general_purpose::STANDARD
+        .decode(public_key_base64)
         .map_err(|error| AppError::Config(format!("update public key: {error}")))?;
     let signature_bytes = base64::engine::general_purpose::STANDARD
         .decode(signature_base64)
         .map_err(|error| AppError::Config(format!("update signature: {error}")))?;
-    let signature = Signature::from_slice(&signature_bytes)
-        .map_err(|error| AppError::Config(format!("update signature: {error}")))?;
-    key.verify_strict(manifest_bytes, &signature)
-        .map_err(|_| AppError::Conflict("standalone update signature is invalid".into()))?;
+    match key_bytes.len() {
+        32 => {
+            let fixed: [u8; 32] = key_bytes
+                .try_into()
+                .map_err(|_| AppError::Config("update public key must be 32 bytes".into()))?;
+            let key = VerifyingKey::from_bytes(&fixed)
+                .map_err(|error| AppError::Config(format!("update public key: {error}")))?;
+            let signature = Signature::from_slice(&signature_bytes)
+                .map_err(|error| AppError::Config(format!("update signature: {error}")))?;
+            key.verify_strict(manifest_bytes, &signature)
+                .map_err(|_| AppError::Conflict("standalone update signature is invalid".into()))?;
+        }
+        1952 => {
+            UnparsedPublicKey::new(&ML_DSA_65, &key_bytes)
+                .verify(manifest_bytes, &signature_bytes)
+                .map_err(|_| AppError::Conflict("standalone update signature is invalid".into()))?;
+        }
+        _ => {
+            return Err(AppError::Config(
+                "update public key must be 32-byte Ed25519 or 1952-byte ML-DSA-65".into(),
+            ));
+        }
+    }
     let manifest: StandaloneManifest = serde_json::from_slice(manifest_bytes)?;
     if manifest.schema != 1
         || manifest.platform != expected_platform
@@ -1347,6 +1355,39 @@ mod tests {
         let (manifest, signature, public) = signed(&without_minimum);
         assert!(
             verify_manifest_with_key(&manifest, &signature, &public, "darwin-arm64", 10).is_err()
+        );
+    }
+
+    #[test]
+    fn ml_dsa_65_manifest_verifies_and_tampering_or_wrong_key_fails() {
+        use aws_lc_rs::signature::{KeyPair as _, ML_DSA_65_SIGNING, PqdsaKeyPair};
+
+        let signer = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+        let other = PqdsaKeyPair::generate(&ML_DSA_65_SIGNING).unwrap();
+        let manifest_bytes = serde_json::to_vec(&candidate(10, 9)).unwrap();
+        let mut sig = vec![0_u8; ML_DSA_65_SIGNING.signature_len()];
+        let len = signer.sign(&manifest_bytes, &mut sig).unwrap();
+        sig.truncate(len);
+
+        let pub_b64 =
+            base64::engine::general_purpose::STANDARD.encode(signer.public_key().as_ref());
+        let other_b64 =
+            base64::engine::general_purpose::STANDARD.encode(other.public_key().as_ref());
+        let sig_b64 = base64::engine::general_purpose::STANDARD.encode(&sig);
+
+        let verified =
+            verify_manifest_with_key(&manifest_bytes, &sig_b64, &pub_b64, "darwin-arm64", 10)
+                .unwrap();
+        assert_eq!(verified.version, "1.2.3");
+
+        let mut tampered = manifest_bytes.clone();
+        tampered[0] ^= 0x01;
+        assert!(
+            verify_manifest_with_key(&tampered, &sig_b64, &pub_b64, "darwin-arm64", 10).is_err()
+        );
+        assert!(
+            verify_manifest_with_key(&manifest_bytes, &sig_b64, &other_b64, "darwin-arm64", 10)
+                .is_err()
         );
     }
 }
