@@ -148,14 +148,18 @@ fn tls_config(
     }
     anyhow::ensure!(!client_roots.is_empty(), "BodyLink client CA file is empty");
 
-    let webpki: Arc<dyn ClientCertVerifier> = WebPkiClientVerifier::builder(Arc::new(client_roots))
-        .build()
-        .context("build BodyLink client certificate verifier")?;
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let webpki: Arc<dyn ClientCertVerifier> =
+        WebPkiClientVerifier::builder_with_provider(Arc::new(client_roots), Arc::clone(&provider))
+            .build()
+            .context("build BodyLink client certificate verifier")?;
     let pinned: Arc<dyn ClientCertVerifier> = Arc::new(RegistryClientCertVerifier {
         inner: webpki,
         identities,
     });
-    let mut server_config = rustls::ServerConfig::builder()
+    let mut server_config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .context("configure BodyLink TLS protocol versions")?
         .with_client_cert_verifier(pinned)
         .with_single_cert(server_chain, private_key)
         .context("build BodyLink TLS server configuration")?;
@@ -486,5 +490,48 @@ mod tests {
         );
         assert!(arguments.iter().any(|value| value == "auth=mtls-pinned"));
         assert!(arguments.iter().any(|value| value == "kid=test-kid"));
+    }
+
+    #[test]
+    fn tls_config_builds_with_explicit_aws_lc_provider_and_rejects_mismatched_key() {
+        let root = std::env::temp_dir().join(format!("bobe-body-tls-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("temp dir");
+
+        let make_cert = |name: &str| {
+            let key = rcgen::KeyPair::generate().expect("key");
+            let mut params = rcgen::CertificateParams::new(vec![name.to_owned()]).expect("params");
+            params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+            let cert = params.self_signed(&key).expect("cert");
+            (cert.pem(), key.serialize_pem())
+        };
+        let (server_pem, server_key) = make_cert("bobe-body-hub.local");
+        let (ca_pem, _) = make_cert("bobe-body-ca");
+        let (_, wrong_key) = make_cert("other");
+
+        let server_cert_path = root.join("server.pem");
+        let server_key_path = root.join("server-key.pem");
+        let wrong_key_path = root.join("wrong-key.pem");
+        let ca_path = root.join("client-ca.pem");
+        std::fs::write(&server_cert_path, server_pem).expect("write server cert");
+        std::fs::write(&server_key_path, server_key).expect("write server key");
+        std::fs::write(&wrong_key_path, wrong_key).expect("write wrong key");
+        std::fs::write(&ca_path, ca_pem).expect("write ca cert");
+
+        let valid = BodyConfig {
+            tls_cert_path: Some(server_cert_path.to_string_lossy().into_owned()),
+            tls_key_path: Some(server_key_path.to_string_lossy().into_owned()),
+            client_ca_path: Some(ca_path.to_string_lossy().into_owned()),
+            ..BodyConfig::default()
+        };
+        let identities = BodyIdentityIndex::empty();
+        assert!(tls_config(&valid, Arc::clone(&identities)).is_ok());
+
+        let mismatched = BodyConfig {
+            tls_key_path: Some(wrong_key_path.to_string_lossy().into_owned()),
+            ..valid
+        };
+        assert!(tls_config(&mismatched, identities).is_err());
+
+        drop(std::fs::remove_dir_all(&root));
     }
 }

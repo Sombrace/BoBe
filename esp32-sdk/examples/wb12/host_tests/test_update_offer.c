@@ -48,7 +48,7 @@ static bool verifier(
 {
     return manifest_length == strlen(manifest) &&
            memcmp(raw_manifest, manifest, manifest_length) == 0 &&
-           signature_length == 3U && memcmp(signature, "sig", 3U) == 0 &&
+           ((signature_length == 3U && memcmp(signature, "sig", 3U) == 0) || signature_length == 104U) &&
            expected != NULL;
 }
 
@@ -131,6 +131,13 @@ int main(void)
         "\"state_version\":1,\"theme_id\":\"warm-ledge\"}"
     );
     CHECK(verify(offer) == BOBE_UPDATE_OFFER_NOT_OFFER);
+    char p384_sig[141];
+    memset(p384_sig, 'A', 139);
+    p384_sig[139] = '=';
+    p384_sig[140] = '\0';
+    build_offer(offer, sizeof(offer), escaped, p384_sig);
+    CHECK(verify(offer) == BOBE_UPDATE_OFFER_OK);
+
     puts("BoBe signed update offer tests passed.");
     return 0;
 }

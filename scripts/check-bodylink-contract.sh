@@ -261,6 +261,9 @@ for label, rust_value, firmware_value, python_name in (
 ):
     contract.expect(f"OTA {label}", rust_value, firmware_value, update_tool(python_name))
 contract.expect("OTA Python build number maximum", update_tool("MAX_BUILD_NUMBER"), 0xFFFFFFFF)
+C_OFFER_HEADER = C_INCLUDE / "bobe_update_offer.h"
+contract.expect("OTA maximum signature base64", rust("MAX_SIGNATURE_BASE64", RUST_UPDATE), firmware("BOBE_UPDATE_SIGNATURE_BASE64_MAX", C_OFFER_HEADER))
+
 
 
 def rust_fields(name):

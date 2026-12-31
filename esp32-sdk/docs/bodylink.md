@@ -190,7 +190,7 @@ the last 5 minutes of readings, which the daemon keeps only in memory;
 `manifest` is a canonical JSON string with exactly `schema` (1), `device_model`,
 `version`, `build_number`, `image_size`, `image_sha256`, `url` (HTTPS), `key_id`,
 `not_before` and `expires_at`; `signature` is the base64 DER ECDSA
-P-256/SHA-256 signature of those bytes. The device verifies the signature before
+P-256/SHA-256 with the embedded WB-12 update key (the offer parser accepts P-384 DER signatures up to 144 bytes / 192 base64 chars for a future device key transition) signature of those bytes. The device verifies the signature before
 reading any field, then requires its own model, a higher `build_number` than
 its own, an image that fits its update slot and a trusted clock inside
 `[not_before, expires_at)`. A failed offer closes the connection.

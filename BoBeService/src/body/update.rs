@@ -11,7 +11,7 @@ use serde_json::Value;
 
 pub(crate) const MAX_OFFER_BYTES: usize = 4_096;
 const MAX_MANIFEST_BYTES: usize = 2_048;
-const MAX_SIGNATURE_BASE64: usize = 128;
+const MAX_SIGNATURE_BASE64: usize = 192;
 const DEVICE_MODEL: &str = "wonderboy-wb12";
 const SCHEMA_VERSION: u64 = 1;
 const MAX_IMAGE_BYTES: u64 = 5 * 1_024 * 1_024;
@@ -191,7 +191,7 @@ fn validate_signature(signature: &str) -> Result<(), OfferError> {
     let decoded = BASE64
         .decode(signature)
         .map_err(|_ignored| OfferError::Signature("not standard base64"))?;
-    if decoded.is_empty() || decoded.len() > 96 {
+    if decoded.is_empty() || decoded.len() > 144 {
         return Err(OfferError::Signature("decoded length out of range"));
     }
     validate_ecdsa_der(&decoded)
@@ -220,7 +220,7 @@ fn validate_ecdsa_der(der: &[u8]) -> Result<(), OfferError> {
             .split_first()
             .ok_or(OfferError::Signature("truncated DER INTEGER length"))?;
         let int_len = usize::from(int_len);
-        if int_len == 0 || int_len > 33 || tail.len() < int_len {
+        if int_len == 0 || int_len > 49 || tail.len() < int_len {
             return Err(OfferError::Signature("bad DER INTEGER length"));
         }
         rest = &tail[int_len..];
@@ -584,5 +584,24 @@ mod tests {
             UpdateOffer::parse(&envelope_with(&manifest, &signature_der())),
             Err(OfferError::TooLarge(_))
         );
+    }
+
+    #[test]
+    fn accepts_ecdsa_p384_der_signature_and_rejects_oversized_integer() {
+        let mut p384_der = vec![0x30, 102, 0x02, 49];
+        p384_der.push(0x00);
+        p384_der.extend_from_slice(&[0x80; 48]);
+        p384_der.extend_from_slice(&[0x02, 49, 0x00]);
+        p384_der.extend_from_slice(&[0x81; 48]);
+        assert_eq!(p384_der.len(), 104);
+        let encoded = BASE64.encode(&p384_der);
+        assert!(validate_signature(&encoded).is_ok());
+
+        let mut too_long = vec![0x30, 104, 0x02, 50];
+        too_long.extend_from_slice(&[0x01; 50]);
+        too_long.extend_from_slice(&[0x02, 50]);
+        too_long.extend_from_slice(&[0x02; 50]);
+        let encoded_bad = BASE64.encode(&too_long);
+        assert!(validate_signature(&encoded_bad).is_err());
     }
 }
