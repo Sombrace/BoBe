@@ -110,9 +110,9 @@ mkdir -p "$ROOT/private" "$OUTPUT"
 chmod 700 "$ROOT/private" "$OUTPUT"
 
 openssl genpkey -algorithm EC \
-    -pkeyopt ec_paramgen_curve:P-256 \
+    -pkeyopt ec_paramgen_curve:P-384 \
     -out "$OUTPUT/ca-key.pem"
-openssl req -x509 -new -sha256 -days 3650 \
+openssl req -x509 -new -sha384 -days 3650 \
     -key "$OUTPUT/ca-key.pem" \
     -subj "/CN=BoBe BodyLink Development CA" \
     -addext "basicConstraints=critical,CA:TRUE" \
@@ -121,7 +121,7 @@ openssl req -x509 -new -sha256 -days 3650 \
     -out "$OUTPUT/ca-cert.pem"
 
 openssl genpkey -algorithm EC \
-    -pkeyopt ec_paramgen_curve:P-256 \
+    -pkeyopt ec_paramgen_curve:P-384 \
     -out "$OUTPUT/server-key.pem"
 openssl req -new \
     -key "$OUTPUT/server-key.pem" \
@@ -133,7 +133,7 @@ printf '%s\n' \
     "extendedKeyUsage=serverAuth" \
     "subjectAltName=$PRIMARY_SAN,DNS:localhost,IP:127.0.0.1" \
     >"$OUTPUT/server.ext"
-openssl x509 -req -sha256 -days 825 \
+openssl x509 -req -sha384 -days 825 \
     -in "$OUTPUT/server.csr" \
     -CA "$OUTPUT/ca-cert.pem" \
     -CAkey "$OUTPUT/ca-key.pem" \
@@ -142,7 +142,7 @@ openssl x509 -req -sha256 -days 825 \
     -out "$OUTPUT/server-cert.pem"
 
 openssl genpkey -algorithm EC \
-    -pkeyopt ec_paramgen_curve:P-256 \
+    -pkeyopt ec_paramgen_curve:P-384 \
     -out "$OUTPUT/device-key.pem"
 openssl req -new \
     -key "$OUTPUT/device-key.pem" \
@@ -154,7 +154,7 @@ printf '%s\n' \
     "extendedKeyUsage=clientAuth" \
     "subjectAltName=URI:urn:bobe:body:$DEVICE_ID" \
     >"$OUTPUT/device.ext"
-openssl x509 -req -sha256 -days 825 \
+openssl x509 -req -sha384 -days 825 \
     -in "$OUTPUT/device.csr" \
     -CA "$OUTPUT/ca-cert.pem" \
     -CAkey "$OUTPUT/ca-key.pem" \
