@@ -95,7 +95,7 @@ pub(crate) async fn ensure(
 
     crate::util::durable_fs::durable_remove_entry(&paths.tls_dir()).await?;
     prepare_tls_directory(paths).await?;
-    let key_pair = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)
+    let key_pair = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P384_SHA384)
         .map_err(|error| AppError::Internal(format!("generate TLS key: {error}")))?;
     let certificate_pem =
         issue_certificate(&key_pair, &hosts, SystemTime::now(), CERTIFICATE_VALIDITY)?;
@@ -352,6 +352,75 @@ mod tests {
             .expect_err("mismatched identity must fail");
         assert!(error.to_string().contains("does not match its private key"));
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn new_identities_use_ecdsa_p384_and_existing_p256_keys_still_renew() {
+        let (root, first_paths) = paths();
+        let created = ensure(&first_paths, &["bobe.example".into()])
+            .await
+            .unwrap();
+        let created_key = KeyPair::from_pem(
+            &tokio::fs::read_to_string(&created.private_key_path)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(created_key.algorithm(), &rcgen::PKCS_ECDSA_P384_SHA384);
+        let cert_pem = tokio::fs::read(&created.certificate_path).await.unwrap();
+        let sections = <(SectionKind, Vec<u8>)>::pem_slice_iter(&cert_pem)
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        let (_, cert) =
+            x509_parser::certificate::X509Certificate::from_der(&sections[0].1).unwrap();
+        assert_eq!(
+            cert.signature_algorithm.algorithm.to_id_string(),
+            "1.2.840.10045.4.3.3"
+        );
+        std::fs::remove_dir_all(root).unwrap();
+
+        let (legacy_root, legacy_paths) = paths();
+        prepare_tls_directory(&legacy_paths).await.unwrap();
+        let legacy_key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let hosts = normalize_hosts(&["192.168.1.5".into()]).unwrap();
+        let legacy_cert =
+            issue_certificate(&legacy_key, &hosts, SystemTime::now(), CERTIFICATE_VALIDITY)
+                .unwrap();
+        let legacy_spki = spki_sha256_from_certificate_pem(legacy_cert.as_bytes()).unwrap();
+        let legacy_meta = AutomaticTlsIdentity {
+            certificate_path: legacy_paths.automatic_tls_certificate(),
+            private_key_path: legacy_paths.automatic_tls_private_key(),
+            spki_sha256: legacy_spki.clone(),
+            hosts,
+            generated_at: Timestamp::now(),
+        };
+        crate::util::durable_fs::atomic_write_mode(
+            &legacy_meta.private_key_path,
+            legacy_key.serialize_pem().as_bytes(),
+            0o600,
+        )
+        .await
+        .unwrap();
+        crate::util::durable_fs::atomic_write_mode(
+            &legacy_meta.certificate_path,
+            legacy_cert.as_bytes(),
+            0o600,
+        )
+        .await
+        .unwrap();
+        crate::util::durable_fs::atomic_write_mode(
+            &legacy_paths.automatic_tls_metadata(),
+            &serde_json::to_vec_pretty(&legacy_meta).unwrap(),
+            0o600,
+        )
+        .await
+        .unwrap();
+
+        let renewed = ensure(&legacy_paths, &["192.168.1.6".into()])
+            .await
+            .unwrap();
+        assert_eq!(renewed.spki_sha256, legacy_spki);
+        std::fs::remove_dir_all(legacy_root).unwrap();
     }
 
     fn assert_complete(paths: &DataPaths, identity: &AutomaticTlsIdentity) {
