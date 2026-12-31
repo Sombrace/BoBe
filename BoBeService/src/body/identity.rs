@@ -45,6 +45,13 @@ impl BodyIdentityIndex {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(crate) fn empty() -> Arc<Self> {
+        Arc::new(Self {
+            snapshot: ArcSwap::from_pointee(IdentitySnapshot::default()),
+        })
+    }
+
     pub(crate) fn by_certificate(&self, digest: &[u8; 32]) -> Option<BodyPeerIdentity> {
         self.snapshot.load().by_certificate.get(digest).cloned()
     }
